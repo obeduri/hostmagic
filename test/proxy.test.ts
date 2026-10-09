@@ -362,6 +362,16 @@ try {
   assert.ok(logsData.logs.includes('[TEST] Log line 1 for myapp.test'));
   assert.ok(logsData.logs.includes('[TEST] Log line 2 via push API'));
 
+  // Test querying logs by project name
+  const projLogsRes = await fetch(`http://127.0.0.1:${proxyPort}/api/logs?target=myapp`, {
+    headers: { Host: 'hostmagic.settings' },
+  });
+  assert.strictEqual(projLogsRes.status, 200);
+  const projLogsData = (await projLogsRes.json()) as any;
+  assert.strictEqual(projLogsData.target, 'myapp');
+  assert.ok(projLogsData.logs.includes('[TEST] Log line 1 for myapp.test'));
+  assert.ok(projLogsData.logs.includes('[TEST] Log line 2 via push API'));
+
   // Test 18: Dynamic Route Addition
   console.log('Test 18: Dynamically add new route via API');
   const addRouteRes = await fetch(`http://127.0.0.1:${proxyPort}/api/routes`, {

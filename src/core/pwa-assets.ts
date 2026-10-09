@@ -25,11 +25,9 @@ export function getLogoBuffer(): Buffer {
     );
   } catch {}
 
-  candidates.push(
-    path.resolve(process.cwd(), 'magichost.webp'),
-    path.resolve(__dirname || '', '..', 'magichost.webp'),
-    path.resolve(__dirname || '', 'magichost.webp'),
-  );
+  candidates.push(path.resolve(process.cwd(), 'magichost.webp'));
+
+
 
   for (const candidate of candidates) {
     try {

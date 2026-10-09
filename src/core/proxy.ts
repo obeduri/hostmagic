@@ -587,7 +587,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.6',
+            version: '1.1.7',
             projects: Array.from(this.projects.values()),
             routes: allRoutes,
           })
@@ -598,7 +598,52 @@ export class ReverseProxyServer {
       if (apiPath === 'logs' && req.method === 'GET') {
         const parsedUrl = new URL(url, `http://${rawHost}`);
         const target = parsedUrl.searchParams.get('target') || '';
-        const logs = ReverseProxyServer.getLogs(target);
+        let logs = ReverseProxyServer.getLogs(target);
+
+        if ((!logs || logs.length === 0) && target) {
+          const targetLower = target.toLowerCase().trim();
+          const candidateKeys = new Set<string>();
+
+          const project =
+            this.projects.get(target) ||
+            Array.from(this.projects.values()).find(
+              (p) => p.name.toLowerCase() === targetLower
+            );
+          if (project) {
+            for (const r of project.routes) {
+              if (r.domain) candidateKeys.add(r.domain.toLowerCase().trim());
+            }
+          }
+
+          const known = await getKnownProjects().catch(() => []);
+          const matched = known.find(
+            (p: any) => p.name.toLowerCase() === targetLower
+          );
+          if (matched && matched.services) {
+            for (const s of matched.services) {
+              if (s.domain) candidateKeys.add(s.domain.toLowerCase().trim());
+            }
+          }
+
+          if (targetLower.endsWith('.test')) {
+            candidateKeys.add(targetLower.replace(/\.test$/, ''));
+          } else {
+            candidateKeys.add(`${targetLower}.test`);
+          }
+
+          const aggregated: string[] = [];
+          for (const key of candidateKeys) {
+            const buf = ReverseProxyServer.getLogs(key);
+            if (buf && buf.length > 0) {
+              aggregated.push(...buf);
+            }
+          }
+
+          if (aggregated.length > 0) {
+            logs = aggregated;
+          }
+        }
+
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ target, logs }));
         return;
@@ -609,7 +654,7 @@ export class ReverseProxyServer {
           const body = await this.readJsonBody(req);
           if (body) {
             const lines: string[] = Array.isArray(body.lines) ? body.lines : [body.line || ''];
-            const targets: string[] = [body.target, body.domain, body.name].filter(Boolean);
+            const targets: string[] = [body.target, body.domain, body.name, body.projectName].filter(Boolean);
             for (const t of targets) {
               for (const line of lines) {
                 if (line) ReverseProxyServer.appendLog(t, line);
@@ -1041,7 +1086,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.6',
+            version: '1.1.7',
             projects: Array.from(this.projects.values()),
           })
         );
@@ -1328,15 +1373,15 @@ export class ReverseProxyServer {
       // servers check whether Origin matches the internal listening address.
       // Normalizing Origin ensures HMR WebSockets are never blocked by cross-origin checks!
       if (req.headers.origin) {
-        req.headers.origin = `http://127.0.0.1:${targetPort}`;
+        req.headers.origin = `http://localhost:${targetPort}`;
       }
       if (req.headers['sec-websocket-origin']) {
-        req.headers['sec-websocket-origin'] = `http://127.0.0.1:${targetPort}`;
+        req.headers['sec-websocket-origin'] = `http://localhost:${targetPort}`;
       }
       if (req.headers.referer) {
         req.headers.referer = req.headers.referer.replace(
           /^https?:\/\/[^/]+/i,
-          `http://127.0.0.1:${targetPort}`
+          `http://localhost:${targetPort}`
         );
       }
 
@@ -1360,10 +1405,7 @@ export class ReverseProxyServer {
       this.registerRoute(route.domain, route.targetPort);
     }
 
-    const domainList = project.routes.map((r) => r.domain).join(', ');
-    console.log(
-      pc.cyan(`  ⚡ [GATEWAY] Project connected: ${pc.bold(project.name)}${domainList ? pc.dim(` (${domainList})`) : ''}`)
-    );
+    // Project registered silently
   }
 
   public unregisterProject(projectName: string): void {
@@ -1378,8 +1420,6 @@ export class ReverseProxyServer {
     if (this.activeLocalhostTarget === projectName) {
       this.activeLocalhostTarget = undefined;
     }
-
-    console.log(pc.dim(`  🔌 [GATEWAY] Project disconnected: ${projectName}`));
   }
 
   public async getDashboardProjects(): Promise<DashboardProjectInfo[]> {
@@ -1571,7 +1611,7 @@ export class ReverseProxyServer {
       const serviceDir = path.join(projectDir, s.path || '.');
       await checkAndCleanNextLock(serviceDir, true);
       if (s.port) {
-        await freePortIfOccupied(s.port, s.name);
+        await freePortIfOccupied(s.port, s.name, true);
       }
     }
 
@@ -1652,15 +1692,10 @@ export class ReverseProxyServer {
     manager.setGatewayPort(this.listeningPort);
 
     for (const info of runtimeServices) {
-      await manager.startService(projectDir, info);
+      await manager.startService(projectDir, info, config.name);
     }
 
     this.projectProcessManagers.set(pKey, manager);
-    console.log(
-      pc.green(
-        `  ⚡ [GATEWAY] Started project '${config.name}' (${proxyRoutes.map((r) => r.domain).join(', ')})`
-      )
-    );
     return { success: true, project: config.name };
   }
 
@@ -1674,7 +1709,6 @@ export class ReverseProxyServer {
     if (manager) {
       await manager.stopAll().catch(() => {});
       this.projectProcessManagers.delete(pKey);
-      console.log(pc.yellow(`  🛑 [GATEWAY] Stopped project '${name}'`));
     }
 
     this.unregisterProject(name);

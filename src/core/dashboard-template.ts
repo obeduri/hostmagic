@@ -3086,6 +3086,11 @@ export function getDefaultDashboardTemplate(): string {
     }
 
     function closeLogModal() {
+      if (logInterval) {
+        clearInterval(logInterval);
+        logInterval = null;
+      }
+      activeLogTarget = null;
       logModal.close();
     }
 

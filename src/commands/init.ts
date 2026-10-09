@@ -81,7 +81,7 @@ export async function initCommand(options: InitOptions): Promise<void> {
     const serviceDir = path.join(rootDir, s.relativePath);
 
     // Clean any orphaned Next.js locks from previous runs
-    await checkAndCleanNextLock(serviceDir, options.yes);
+    await checkAndCleanNextLock(serviceDir, options.yes ?? true);
 
     const existingService = existingConfig?.services?.find((item) => item.name === s.name);
     // Only reuse an existing port if it is a dedicated port (never 3000/3001/5173)
@@ -98,8 +98,8 @@ export async function initCommand(options: InitOptions): Promise<void> {
       const preferredPort = existingService!.port!;
       const occupant = await findProcessOnPort(preferredPort);
       if (occupant) {
-        // Port is occupied, offer user to terminate the process
-        const freed = await freePortIfOccupied(preferredPort, s.name, options.yes);
+        // Port is occupied, automatically free the port by terminating the process
+        const freed = await freePortIfOccupied(preferredPort, s.name, options.yes ?? true);
         if (freed) {
           assignedPort = preferredPort;
         } else {

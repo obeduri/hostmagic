@@ -94,11 +94,11 @@ export async function runCommand(): Promise<void> {
   for (const s of config.services) {
     const serviceDir = path.join(rootDir, s.path);
     // 1. Clear any Next.js dev server lock/process
-    await checkAndCleanNextLock(serviceDir);
+    await checkAndCleanNextLock(serviceDir, true);
 
     // 2. Free assigned port if occupied
     if (s.port) {
-      await freePortIfOccupied(s.port, s.name);
+      await freePortIfOccupied(s.port, s.name, true);
     }
   }
 
@@ -211,7 +211,7 @@ export async function runCommand(): Promise<void> {
 
   // 7. Start concurrent child processes
   for (const info of runtimeServices) {
-    await manager.startService(rootDir, info);
+    await manager.startService(rootDir, info, config.name);
   }
 
   await manager.waitForAll();
@@ -221,20 +221,45 @@ function stripAnsi(str: string): string {
   return str.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
 }
 
-function padBannerLine(content: string, width = 64): string {
-  const visibleLength = stripAnsi(content).length;
-  const padding = Math.max(0, width - visibleLength);
-  return pc.magenta('│') + content + ' '.repeat(padding) + pc.magenta('│');
+function getVisualWidth(str: string): number {
+  const clean = stripAnsi(str);
+  let width = 0;
+  for (const char of clean) {
+    const code = char.codePointAt(0);
+    if (!code) continue;
+    if (code === 0x200D || (code >= 0xFE00 && code <= 0xFE0F)) {
+      continue;
+    }
+    if (
+      code === 0x26A1 || // ⚡
+      code === 0x2728 || // ✨
+      (code >= 0x1F300 && code <= 0x1FAFF) ||
+      (code >= 0x2600 && code <= 0x27BF) ||
+      (code >= 0x1100 && code <= 0x115F) ||
+      (code >= 0x2E80 && code <= 0xA4CF && code !== 0x303F) ||
+      (code >= 0xAC00 && code <= 0xD7A3) ||
+      (code >= 0xF900 && code <= 0xFAFF) ||
+      (code >= 0xFE10 && code <= 0xFE19) ||
+      (code >= 0xFE30 && code <= 0xFE6F) ||
+      (code >= 0xFF00 && code <= 0xFF60) ||
+      (code >= 0xFFE0 && code <= 0xFFE6)
+    ) {
+      width += 2;
+    } else {
+      width += 1;
+    }
+  }
+  return width;
 }
 
 function printBanner(projectName: string, services: ServiceRuntimeInfo[], isGatewayClient?: boolean): void {
-  const line = '─'.repeat(64);
-  console.log(pc.magenta(`┌${line}┐`));
-  console.log(
-    padBannerLine(`  🚀 Hostmagic running [${pc.cyan(projectName)}]`)
-  );
-  console.log(pc.magenta(`├${line}┤`));
+  const sections: string[][] = [];
 
+  // Title
+  sections.push([`  🚀 Hostmagic running [${pc.cyan(projectName)}]`]);
+
+  // Services & URLs
+  const serviceSection: string[] = [];
   for (const info of services) {
     const role =
       info.service.type === 'frontend'
@@ -243,26 +268,43 @@ function printBanner(projectName: string, services: ServiceRuntimeInfo[], isGate
         ? pc.magenta('[BACKEND] ')
         : pc.yellow('[CUSTOM]  ');
 
-    const entry = `  • ${role} ${pc.bold(info.service.name)}: ${pc.underline(pc.green(info.url))}`;
-    console.log(padBannerLine(entry));
+    serviceSection.push(`  • ${role} ${pc.bold(info.service.name)}: ${pc.underline(pc.green(info.url))}`);
   }
 
   // Settings Dashboard URL
-  const settingsEntry = `  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green('http://hostmagic.settings'))}`;
-  console.log(padBannerLine(settingsEntry));
+  serviceSection.push(`  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green('http://hostmagic.settings'))}`);
 
   if (services.some((s) => s.service.type === 'frontend')) {
-    const oauth = `  • ${pc.blue('[OAUTH]   ')} ${pc.bold('localhost:3000')}: ${pc.underline(pc.green('http://localhost:3000'))} ${pc.dim('(OAuth)')}`;
-    console.log(padBannerLine(oauth));
+    serviceSection.push(`  • ${pc.blue('[OAUTH]   ')} ${pc.bold('localhost:3000')}: ${pc.underline(pc.green('http://localhost:3000'))} ${pc.dim('(OAuth)')}`);
   }
+  sections.push(serviceSection);
 
-  console.log(pc.magenta(`├${line}┤`));
+  // Footer instructions
   const proxyMsg = isGatewayClient
     ? '  ⚡ Joined shared Port 80 Gateway (multi-project concurrent mode)'
     : '  ⚡ Port 80 Gateway active (multi-project concurrent reverse proxy)';
-  console.log(padBannerLine(pc.dim(proxyMsg)));
-  console.log(
-    padBannerLine(pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop all services.'))
-  );
+  sections.push([
+    pc.dim(proxyMsg),
+    pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop all services.'),
+  ]);
+
+  // Compute maximum visual width dynamically
+  const allLines = sections.flat();
+  const maxContentWidth = Math.max(...allLines.map((l) => getVisualWidth(l)), 68);
+  const boxWidth = maxContentWidth + 2;
+  const line = '─'.repeat(boxWidth);
+
+  console.log(pc.magenta(`┌${line}┐`));
+  sections.forEach((section, index) => {
+    if (index > 0) {
+      console.log(pc.magenta(`├${line}┤`));
+    }
+    for (const item of section) {
+      const vWidth = getVisualWidth(item);
+      const pad = Math.max(0, boxWidth - vWidth);
+      console.log(pc.magenta('│') + item + ' '.repeat(pad) + pc.magenta('│'));
+    }
+  });
   console.log(pc.magenta(`└${line}┘\n`));
 }
+

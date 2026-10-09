@@ -163,17 +163,17 @@ export function isProcessAlive(pid: number): boolean {
 }
 
 /**
- * Checks if a port is in use and interactively prompts the user to kill the occupying process.
+ * Checks if a port is in use and automatically frees it by terminating the occupying process.
  */
 export async function freePortIfOccupied(
   port: number,
   serviceLabel: string,
-  autoConfirm = false
+  autoConfirm = true
 ): Promise<boolean> {
   let attempts = 0;
   while (attempts < 3) {
     const proc = await findProcessOnPort(port);
-    if (!proc) {
+    if (!proc || proc.pid === process.pid) {
       return true; // Port is free
     }
 
@@ -208,7 +208,7 @@ export async function freePortIfOccupied(
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     const stillOccupied = await findProcessOnPort(port);
-    if (stillOccupied) {
+    if (stillOccupied && stillOccupied.pid !== process.pid) {
       spinner.stop(pc.red(`Failed to release port ${port} on attempt ${attempts}.`));
       if (attempts >= 3) return false;
     } else {
@@ -226,7 +226,7 @@ export async function freePortIfOccupied(
  */
 export async function checkAndCleanNextLock(
   serviceDir: string,
-  autoConfirm = false
+  autoConfirm = true
 ): Promise<void> {
   const lockPath = path.join(serviceDir, '.next', 'dev', 'lock');
   if (!existsSync(lockPath)) return;

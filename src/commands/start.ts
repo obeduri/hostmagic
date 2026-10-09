@@ -51,10 +51,35 @@ function stripAnsi(str: string): string {
   return str.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
 }
 
-function padBannerLine(content: string, width = 64): string {
-  const visibleLength = stripAnsi(content).length;
-  const padding = Math.max(0, width - visibleLength);
-  return pc.magenta('│') + content + ' '.repeat(padding) + pc.magenta('│');
+function getVisualWidth(str: string): number {
+  const clean = stripAnsi(str);
+  let width = 0;
+  for (const char of clean) {
+    const code = char.codePointAt(0);
+    if (!code) continue;
+    if (code === 0x200D || (code >= 0xFE00 && code <= 0xFE0F)) {
+      continue;
+    }
+    if (
+      code === 0x26A1 || // ⚡
+      code === 0x2728 || // ✨
+      (code >= 0x1F300 && code <= 0x1FAFF) ||
+      (code >= 0x2600 && code <= 0x27BF) ||
+      (code >= 0x1100 && code <= 0x115F) ||
+      (code >= 0x2E80 && code <= 0xA4CF && code !== 0x303F) ||
+      (code >= 0xAC00 && code <= 0xD7A3) ||
+      (code >= 0xF900 && code <= 0xFAFF) ||
+      (code >= 0xFE10 && code <= 0xFE19) ||
+      (code >= 0xFE30 && code <= 0xFE6F) ||
+      (code >= 0xFF00 && code <= 0xFF60) ||
+      (code >= 0xFFE0 && code <= 0xFFE6)
+    ) {
+      width += 2;
+    } else {
+      width += 1;
+    }
+  }
+  return width;
 }
 
 function printStartBanner(
@@ -63,46 +88,68 @@ function printStartBanner(
   project?: ProjectRegistration,
   autoStarted?: string[]
 ): void {
-  const line = '─'.repeat(64);
-  console.log(pc.magenta(`\n┌${line}┐`));
-  console.log(padBannerLine(`  🪄 Hostmagic Gateway & Settings Server`));
-  console.log(pc.magenta(`├${line}┤`));
+  const sections: string[][] = [];
 
+  // Title
+  sections.push([`  ✨ Hostmagic Gateway & Settings Server`]);
+
+  // URLs
+  const urlSection: string[] = [];
   const settingsUrl = port === 80 ? 'http://hostmagic.settings' : `http://hostmagic.settings:${port}`;
-  const settingsEntry = `  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green(settingsUrl))}`;
-  console.log(padBannerLine(settingsEntry));
+  urlSection.push(`  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green(settingsUrl))}`);
 
   if (oauthPort) {
     const oauthUrl = `http://localhost:${oauthPort}`;
-    const oauthEntry = `  • ${pc.blue('[OAUTH]   ')} ${pc.bold(`localhost:${oauthPort}`)}: ${pc.underline(pc.green(oauthUrl))} ${pc.dim('(OAuth Bridge)')}`;
-    console.log(padBannerLine(oauthEntry));
+    urlSection.push(`  • ${pc.blue('[OAUTH]   ')} ${pc.bold(`localhost:${oauthPort}`)}: ${pc.underline(pc.green(oauthUrl))} ${pc.dim('(OAuth Bridge)')}`);
   }
 
   const localUrl = port === 80 ? 'http://localhost' : `http://localhost:${port}`;
-  const localEntry = `  • ${pc.yellow('[GATEWAY] ')} ${pc.bold(`localhost:${port}`)}: ${pc.underline(pc.green(localUrl))} ${pc.dim('(Reverse Proxy)')}`;
-  console.log(padBannerLine(localEntry));
+  urlSection.push(`  • ${pc.yellow('[GATEWAY] ')} ${pc.bold(`localhost:${port}`)}: ${pc.underline(pc.green(localUrl))} ${pc.dim('(Reverse Proxy)')}`);
+  sections.push(urlSection);
 
+  // Preloaded project
   if (project && project.routes.length > 0) {
-    console.log(pc.magenta(`├${line}┤`));
-    console.log(padBannerLine(`  📦 Preloaded Project: ${pc.cyan(project.name)}`));
+    const projectSection: string[] = [];
+    projectSection.push(`  📦 Preloaded Project: ${pc.cyan(project.name)}`);
     for (const route of project.routes) {
       const routeUrl = port === 80 ? `http://${route.domain}` : `http://${route.domain}:${port}`;
-      const routeEntry = `    ↳ ${pc.bold(route.serviceName || route.domain)}: ${pc.underline(pc.green(routeUrl))}`;
-      console.log(padBannerLine(routeEntry));
+      projectSection.push(`    ↳ ${pc.bold(route.serviceName || route.domain)}: ${pc.underline(pc.green(routeUrl))}`);
     }
+    sections.push(projectSection);
   }
 
+  // Auto-started projects
   if (autoStarted && autoStarted.length > 0) {
-    console.log(pc.magenta(`├${line}┤`));
-    console.log(padBannerLine(`  ⚡ Auto-started Projects: ${pc.cyan(autoStarted.join(', '))}`));
+    sections.push([`  ⚡ Auto-started Projects: ${pc.cyan(autoStarted.join(', '))}`]);
   }
 
-  console.log(pc.magenta(`├${line}┤`));
-  console.log(padBannerLine(pc.dim('  ⚡ Central Gateway active (listening for multi-project traffic)')));
-  console.log(padBannerLine(pc.dim('  Ready to route any project started with `hm dev`.')));
-  console.log(padBannerLine(pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop the server.')));
+  // Footer instructions
+  sections.push([
+    pc.dim('  ⚡ Central Gateway active (listening for multi-project traffic)'),
+    pc.dim('  Ready to route any project started with `hm dev`.'),
+    pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop the server.'),
+  ]);
+
+  // Compute maximum visual width dynamically
+  const allLines = sections.flat();
+  const maxContentWidth = Math.max(...allLines.map((l) => getVisualWidth(l)), 68);
+  const boxWidth = maxContentWidth + 2;
+  const line = '─'.repeat(boxWidth);
+
+  console.log(pc.magenta(`\n┌${line}┐`));
+  sections.forEach((section, index) => {
+    if (index > 0) {
+      console.log(pc.magenta(`├${line}┤`));
+    }
+    for (const item of section) {
+      const vWidth = getVisualWidth(item);
+      const pad = Math.max(0, boxWidth - vWidth);
+      console.log(pc.magenta('│') + item + ' '.repeat(pad) + pc.magenta('│'));
+    }
+  });
   console.log(pc.magenta(`└${line}┘\n`));
 }
+
 
 export async function startCommand(options?: StartCommandOptions): Promise<void> {
   const port = options?.port ? parseInt(String(options.port), 10) || 80 : 80;
@@ -164,14 +211,11 @@ export async function startCommand(options?: StartCommandOptions): Promise<void>
         const { projects } = (await projRes.json()) as any;
         const toStart = (projects || []).filter((p: any) => p.autostart && p.status !== 'running');
         for (const p of toStart) {
-          const startRes = await fetch(`http://127.0.0.1:${port}/__hostmagic/api/projects/start`, {
+          await fetch(`http://127.0.0.1:${port}/__hostmagic/api/projects/start`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: p.name, path: p.path }),
           });
-          if (startRes.ok) {
-            console.log(pc.cyan(`  ⚡ Auto-started project [${p.name}].`));
-          }
         }
       }
     } catch {}
@@ -190,14 +234,14 @@ export async function startCommand(options?: StartCommandOptions): Promise<void>
   }
 
   // 3. Ensure port 80 and OAuth port 3000 are available or offer to free them
-  const portOk = await freePortIfOccupied(port, 'Hostmagic Gateway / Reverse Proxy');
+  const portOk = await freePortIfOccupied(port, 'Hostmagic Gateway / Reverse Proxy', true);
   if (!portOk) {
     console.error(pc.red(`\nAborted: Port ${port} is required for Hostmagic Gateway.`));
     process.exit(1);
   }
 
   if (oauthPort && oauthPort !== port) {
-    await freePortIfOccupied(oauthPort, 'OAuth Callback Bridge');
+    await freePortIfOccupied(oauthPort, 'OAuth Callback Bridge', true);
   }
 
   // 4. Check if current directory has a project config to preload

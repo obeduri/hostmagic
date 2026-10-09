@@ -127,7 +127,8 @@ export class ProcessManager {
     stream: NodeJS.ReadableStream,
     prefix: string,
     serviceName?: string,
-    domain?: string
+    domain?: string,
+    projectName?: string
   ): void {
     let buffer = '';
 
@@ -137,9 +138,11 @@ export class ProcessManager {
         if (!this.quiet) {
           process.stdout.write(`${prefix} ${line}\n`);
         }
+        if (projectName) ReverseProxyServer.appendLog(projectName, line);
         if (serviceName) ReverseProxyServer.appendLog(serviceName, line);
         if (domain) ReverseProxyServer.appendLog(domain, line);
         if (this.gatewayPort) {
+          if (projectName) this.queuedGatewayLogs.push({ target: projectName, line });
           if (serviceName) this.queuedGatewayLogs.push({ target: serviceName, line });
           if (domain) this.queuedGatewayLogs.push({ target: domain, line });
         }
@@ -166,7 +169,8 @@ export class ProcessManager {
 
   public async startService(
     rootDir: string,
-    info: ServiceRuntimeInfo
+    info: ServiceRuntimeInfo,
+    projectName?: string
   ): Promise<void> {
     const prefix = this.getPrefix(info.service.type, info.service.name);
 
@@ -195,6 +199,10 @@ export class ProcessManager {
       env: mergedEnv,
       shell: true,
       preferLocal: true,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      windowsHide: true,
       all: false,
     });
 
@@ -211,7 +219,8 @@ export class ProcessManager {
         subprocess.stdout,
         prefix,
         info.service.name,
-        info.service.domain
+        info.service.domain,
+        projectName
       );
     }
     if (subprocess.stderr) {
@@ -219,15 +228,27 @@ export class ProcessManager {
         subprocess.stderr,
         prefix,
         info.service.name,
-        info.service.domain
+        info.service.domain,
+        projectName
       );
     }
 
     subprocess.catch((err) => {
       if (!this.isShuttingDown && !err.isCanceled) {
-        console.error(
-          `${prefix} ${pc.red(`Process exited unexpectedly: ${err.message}`)}`
-        );
+        const errorLine = `Process exited unexpectedly: ${err.message}`;
+        if (!this.quiet) {
+          console.error(
+            `${prefix} ${pc.red(errorLine)}`
+          );
+        }
+        if (projectName) ReverseProxyServer.appendLog(projectName, errorLine);
+        if (info.service.name) ReverseProxyServer.appendLog(info.service.name, errorLine);
+        if (info.service.domain) ReverseProxyServer.appendLog(info.service.domain, errorLine);
+        if (this.gatewayPort) {
+          if (projectName) this.queuedGatewayLogs.push({ target: projectName, line: errorLine });
+          if (info.service.name) this.queuedGatewayLogs.push({ target: info.service.name, line: errorLine });
+          if (info.service.domain) this.queuedGatewayLogs.push({ target: info.service.domain, line: errorLine });
+        }
       }
     });
   }
