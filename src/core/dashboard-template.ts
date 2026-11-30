@@ -1119,6 +1119,98 @@ export function getDefaultDashboardTemplate(): string {
       max-width: 820px;
     }
 
+    dialog#decisionModal {
+      max-width: 480px;
+      border-top: 3px solid var(--cds-support-error);
+    }
+
+    dialog#decisionModal[data-variant="warning"] {
+      border-top-color: var(--cds-support-warning);
+    }
+
+    dialog#decisionModal[data-variant="primary"] {
+      border-top-color: var(--cds-interactive);
+    }
+
+    dialog#decisionModal[open] {
+      animation: decisionDialogIn 0.16s cubic-bezier(0.2, 0, 0.38, 0.9);
+    }
+
+    @keyframes decisionDialogIn {
+      from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .decision-header-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--cds-support-error);
+    }
+
+    dialog#decisionModal[data-variant="warning"] .decision-header-icon {
+      color: var(--cds-support-warning);
+    }
+
+    dialog#decisionModal[data-variant="primary"] .decision-header-icon {
+      color: var(--cds-interactive);
+    }
+
+    .decision-body-content {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .decision-icon-badge {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--cds-tag-bg-red);
+      color: var(--cds-support-error);
+      border: 1px solid rgba(250, 77, 86, 0.28);
+    }
+
+    dialog#decisionModal[data-variant="warning"] .decision-icon-badge {
+      background-color: var(--cds-tag-bg-amber);
+      color: var(--cds-support-warning);
+      border-color: rgba(241, 194, 27, 0.28);
+    }
+
+    dialog#decisionModal[data-variant="primary"] .decision-icon-badge {
+      background-color: var(--cds-tag-bg-blue);
+      color: var(--cds-interactive);
+      border-color: rgba(120, 169, 255, 0.28);
+    }
+
+    .decision-text-group {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .decision-message {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--cds-text-primary);
+      word-break: break-word;
+    }
+
+    .decision-note {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--cds-text-secondary);
+    }
+
     .dashboard-ide-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -1954,9 +2046,9 @@ export function getDefaultDashboardTemplate(): string {
       </div>
     </div>
     <div class="dialog-footer">
-      <button type="button" class="btn btn-danger-outline" id="customizeForgetBtn" onclick="forgetCurrentProject()" style="margin-right: auto;" title="Remove project from dashboard">
+      <button type="button" class="btn btn-danger-outline" id="customizeDeleteBtn" onclick="deleteCurrentProject()" style="margin-right: auto;" title="Delete project from dashboard, registry &amp; hosts file (files on disk remain untouched)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        Forget Project
+        Delete Project
       </button>
       <button class="btn btn-secondary" onclick="closeCustomizeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="saveProjectCustomization()">Save Config</button>
@@ -1997,6 +2089,47 @@ export function getDefaultDashboardTemplate(): string {
     </div>
     <div class="dialog-footer">
       <button class="btn btn-secondary" onclick="closeProjectIdeModal()">Close</button>
+    </div>
+  </dialog>
+
+  <!-- HTML5 Native Dialog for Decision Confirmations -->
+  <dialog id="decisionModal" data-variant="danger" aria-labelledby="decisionModalTitle" aria-describedby="decisionModalMessage">
+    <div class="dialog-header">
+      <h3>
+        <span class="icon decision-header-icon" id="decisionModalHeaderIcon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </span>
+        <span id="decisionModalTitle">Confirm Action</span>
+      </h3>
+      <button type="button" class="dialog-close-btn" onclick="resolveDecisionModal(false)" title="Close dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="decision-body-content">
+        <div class="decision-icon-badge" id="decisionModalBodyIcon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <div class="decision-text-group">
+          <p class="decision-message" id="decisionModalMessage"></p>
+          <p class="decision-note" id="decisionModalNote" style="display: none;"></p>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" id="decisionCancelBtn" onclick="resolveDecisionModal(false)">Cancel</button>
+      <button type="button" class="btn btn-danger" id="decisionConfirmBtn" onclick="resolveDecisionModal(true)">Confirm</button>
     </div>
   </dialog>
 
@@ -2352,15 +2485,12 @@ export function getDefaultDashboardTemplate(): string {
 
       const p = allProjects.find(item => item.name.toLowerCase() === projectName.toLowerCase()) || {};
       const isRunning = p.status === 'running';
-      const forgetBtn = document.getElementById('customizeForgetBtn');
-      if (forgetBtn) {
-        if (isRunning) {
-          forgetBtn.disabled = true;
-          forgetBtn.title = 'Stop project before removing from dashboard';
-        } else {
-          forgetBtn.disabled = false;
-          forgetBtn.title = 'Remove project from dashboard registry';
-        }
+      const deleteBtn = document.getElementById('customizeDeleteBtn');
+      if (deleteBtn) {
+        deleteBtn.disabled = false;
+        deleteBtn.title = isRunning
+          ? 'Stop running services and delete project from dashboard, registry & hosts file (files on disk untouched)'
+          : 'Delete project from dashboard, registry & hosts file (files on disk untouched)';
       }
 
       const current = getProjectCustomization(projectName, p.icon, p.color);
@@ -2874,8 +3004,8 @@ export function getDefaultDashboardTemplate(): string {
       if (actionInProgress) return;
       try {
         const [projRes, statusRes] = await Promise.all([
-          fetch('/__hostmagic/api/projects'),
-          fetch('/__hostmagic/api/status')
+          fetch('/__hostmagic/api/projects', { cache: 'no-store' }),
+          fetch('/__hostmagic/api/status', { cache: 'no-store' })
         ]);
 
         if (projRes.ok) {
@@ -2912,6 +3042,91 @@ export function getDefaultDashboardTemplate(): string {
       }
     }
 
+    // --- HTML5 Decision Confirmation Modal ---
+    const decisionModal = document.getElementById('decisionModal');
+    let pendingDecisionResolve = null;
+
+    if (decisionModal) {
+      decisionModal.addEventListener('close', () => {
+        if (pendingDecisionResolve) {
+          const resolve = pendingDecisionResolve;
+          pendingDecisionResolve = null;
+          resolve(decisionModal.returnValue === 'confirm');
+        }
+      });
+
+      decisionModal.addEventListener('click', (e) => {
+        if (e.target === decisionModal) {
+          resolveDecisionModal(false);
+        }
+      });
+    }
+
+    function resolveDecisionModal(confirmed) {
+      const resolve = pendingDecisionResolve;
+      pendingDecisionResolve = null;
+      if (decisionModal && decisionModal.open) {
+        decisionModal.close(confirmed ? 'confirm' : 'cancel');
+      }
+      if (resolve) {
+        resolve(Boolean(confirmed));
+      }
+    }
+
+    function showDecisionModal(options) {
+      const opts = options || {};
+      if (!decisionModal || typeof decisionModal.showModal !== 'function') {
+        return Promise.resolve(window.confirm(opts.message || 'Are you sure?'));
+      }
+
+      if (pendingDecisionResolve) {
+        const prevResolve = pendingDecisionResolve;
+        pendingDecisionResolve = null;
+        prevResolve(false);
+      }
+
+      const variant = opts.variant || 'danger';
+      decisionModal.setAttribute('data-variant', variant);
+
+      const titleEl = document.getElementById('decisionModalTitle');
+      const headerIconEl = document.getElementById('decisionModalHeaderIcon');
+      const bodyIconEl = document.getElementById('decisionModalBodyIcon');
+      const msgEl = document.getElementById('decisionModalMessage');
+      const noteEl = document.getElementById('decisionModalNote');
+      const cancelBtn = document.getElementById('decisionCancelBtn');
+      const confirmBtn = document.getElementById('decisionConfirmBtn');
+
+      const alertSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+      const infoSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+      const iconMarkup = variant === 'primary' ? infoSvg : alertSvg;
+
+      if (headerIconEl) headerIconEl.innerHTML = iconMarkup;
+      if (bodyIconEl) bodyIconEl.innerHTML = iconMarkup;
+      if (titleEl) titleEl.textContent = opts.title || 'Confirm Action';
+      if (msgEl) msgEl.textContent = opts.message || '';
+      if (noteEl) {
+        if (opts.note) {
+          noteEl.textContent = opts.note;
+          noteEl.style.display = 'block';
+        } else {
+          noteEl.textContent = '';
+          noteEl.style.display = 'none';
+        }
+      }
+      if (cancelBtn) cancelBtn.textContent = opts.cancelText || 'Cancel';
+      if (confirmBtn) {
+        confirmBtn.textContent = opts.confirmText || 'Confirm';
+        confirmBtn.className = 'btn ' + (variant === 'primary' ? 'btn-primary' : 'btn-danger');
+      }
+
+      return new Promise((resolve) => {
+        pendingDecisionResolve = resolve;
+        if (decisionModal.open) decisionModal.close();
+        decisionModal.showModal();
+        if (cancelBtn) cancelBtn.focus();
+      });
+    }
+
     // --- Project Start / Stop Controls ---
     async function startProject(name, path) {
       if (!path) {
@@ -2945,7 +3160,15 @@ export function getDefaultDashboardTemplate(): string {
     }
 
     async function stopProject(name) {
-      if (!confirm('Stop all running services for project [' + name + ']?')) {
+      const confirmed = await showDecisionModal({
+        title: 'Stop Project',
+        message: 'Stop all running services for project [' + name + ']?',
+        note: 'Active local service processes for this project will be terminated.',
+        confirmText: 'Stop Project',
+        cancelText: 'Cancel',
+        variant: 'danger'
+      });
+      if (!confirmed) {
         return;
       }
       actionInProgress = true;
@@ -3037,31 +3260,77 @@ export function getDefaultDashboardTemplate(): string {
       }
     }
 
-    async function forgetProject(name) {
-      if (!confirm('Remove project [' + name + '] from Hostmagic dashboard registry? (Files on disk will remain untouched)')) {
+    async function removeProject(name, mode) {
+      const proj = allProjects.find(item => item.name.toLowerCase() === name.toLowerCase());
+      const isRunning = proj && proj.status === 'running';
+      const isDeleteMode = mode === 'delete';
+      const promptMsg = isDeleteMode
+        ? (isRunning
+            ? 'Stop running services and delete project [' + name + '] from Hostmagic dashboard, registry, and system hosts file?'
+            : 'Delete project [' + name + '] from Hostmagic dashboard, registry, and system hosts file?')
+        : 'Remove project [' + name + '] from Hostmagic dashboard, registry, and system hosts file?';
+      const promptNote = isDeleteMode
+        ? 'Your files on disk will NOT be deleted.'
+        : 'Files on disk will remain untouched.';
+
+      const confirmed = await showDecisionModal({
+        title: isDeleteMode ? 'Delete Project' : 'Remove Project',
+        message: promptMsg,
+        note: promptNote,
+        confirmText: isDeleteMode ? 'Delete Project' : 'Remove Project',
+        cancelText: 'Cancel',
+        variant: 'danger'
+      });
+      if (!confirmed) {
         return;
       }
+
       closeCustomizeModal();
+      actionInProgress = true;
+      sileo.info('Removing project [' + name + ']...');
+
       try {
         const res = await fetch('/__hostmagic/api/projects', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name })
         });
-        if (res.ok) {
-          sileo.info('Project [' + name + '] removed');
-          await loadDashboard();
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success !== false) {
+          expandedProjects.delete(name);
+          const styles = getProjectCustomizations();
+          if (styles[name.toLowerCase()]) {
+            delete styles[name.toLowerCase()];
+            saveProjectCustomizations(styles);
+          }
+          if (data.hostsCleared === false) {
+            sileo.warning('Project [' + name + '] removed from dashboard (hosts file not updated: ' + (data.hostsError || 'elevation required') + ')');
+          } else {
+            sileo.success('Project [' + name + '] removed from dashboard and hosts file');
+          }
         } else {
-          sileo.error('Failed to remove project.');
+          sileo.error('Failed to remove project: ' + (data.error || 'Unknown error'));
         }
       } catch (err) {
         sileo.error('Error removing project: ' + err.message);
+      } finally {
+        actionInProgress = false;
+        await loadDashboard();
       }
+    }
+
+    async function forgetProject(name) {
+      await removeProject(name, 'forget');
     }
 
     async function forgetCurrentProject() {
       if (!currentCustomizingProject) return;
-      await forgetProject(currentCustomizingProject);
+      await removeProject(currentCustomizingProject, 'forget');
+    }
+
+    async function deleteCurrentProject() {
+      if (!currentCustomizingProject) return;
+      await removeProject(currentCustomizingProject, 'delete');
     }
 
     // --- Modal Logs ---
@@ -3306,7 +3575,15 @@ export function getDefaultDashboardTemplate(): string {
     }
 
     async function deleteRoute(domain) {
-      if (!confirm('Remove custom domain ' + domain + ' from reverse proxy?')) {
+      const confirmed = await showDecisionModal({
+        title: 'Remove Custom Domain',
+        message: 'Remove custom domain ' + domain + ' from reverse proxy?',
+        note: 'Traffic to this custom domain will no longer be routed.',
+        confirmText: 'Remove Domain',
+        cancelText: 'Cancel',
+        variant: 'danger'
+      });
+      if (!confirmed) {
         return;
       }
       try {
@@ -3338,9 +3615,18 @@ export function getDefaultDashboardTemplate(): string {
     let deferredPwaPrompt = null;
 
     if ('serviceWorker' in navigator) {
+      const hadSwController = Boolean(navigator.serviceWorker.controller);
+      let swRefreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadSwController && !swRefreshing) {
+          swRefreshing = true;
+          window.location.reload();
+        }
+      });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/__hostmagic/sw.js', { scope: '/' })
+        navigator.serviceWorker.register('/__hostmagic/sw.js', { scope: '/', updateViaCache: 'none' })
           .then((reg) => {
+            reg.update().catch(() => {});
             console.log('[Hostmagic PWA] Service Worker registered with scope:', reg.scope);
           })
           .catch((err) => {

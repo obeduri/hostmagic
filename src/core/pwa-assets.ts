@@ -109,9 +109,8 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
  */
 export function getPwaServiceWorker(): string {
   return `// Hostmagic Progressive Web App Service Worker
-const CACHE_NAME = 'hostmagic-pwa-v1';
+const CACHE_NAME = 'hostmagic-pwa-v3';
 const STATIC_ASSETS = [
-  '/__hostmagic',
   '/__hostmagic/manifest.json',
   '/__hostmagic/magichost.webp',
   'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap'
@@ -163,7 +162,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static dashboard shell & icons
+  // Network-first strategy for dashboard HTML pages so updates take effect immediately
+  const isHtmlNavigation =
+    event.request.mode === 'navigate' ||
+    (event.request.headers.get('accept') || '').includes('text/html') ||
+    url.pathname === '/' ||
+    url.pathname === '/settings' ||
+    url.pathname === '/dashboard' ||
+    url.pathname === '/__hostmagic' ||
+    url.pathname === '/__hostmagic/' ||
+    url.pathname === '/__hostmagic/hub' ||
+    url.pathname === '/__hostmagic/settings';
+
+  if (isHtmlNavigation) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static assets & icons
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)

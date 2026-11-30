@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import httpProxy from 'http-proxy';
 import pc from 'picocolors';
-import { syncHostsBlock, HOSTMAGIC_SETTINGS_DOMAIN, ensureSystemHostsEntry } from './hosts.js';
+import { syncHostsBlock, clearHostsBlock, HOSTMAGIC_SETTINGS_DOMAIN, ensureSystemHostsEntry } from './hosts.js';
 import {
   getKnownProjects,
   registerProjectInGlobalRegistry,
@@ -496,7 +496,7 @@ export class ReverseProxyServer {
       res.writeHead(200, {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Service-Worker-Allowed': '/',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
       });
       res.end(getPwaServiceWorker());
       return;
@@ -538,7 +538,10 @@ export class ReverseProxyServer {
       url === '/__hostmagic/hub' ||
       url === '/__hostmagic/settings'
     ) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      });
       res.end(this.renderSettingsDashboardHtml());
       return;
     }
@@ -587,7 +590,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.7',
+            version: '1.1.9',
             projects: Array.from(this.projects.values()),
             routes: allRoutes,
           })
@@ -912,20 +915,77 @@ export class ReverseProxyServer {
       }
 
       if (apiPath === 'projects' && req.method === 'DELETE') {
+        let target: string | undefined;
         try {
           const body = await this.readJsonBody(req);
-          const target = body?.name || body?.projectName;
-          if (target) {
-            await unregisterProjectFromGlobalRegistry(target);
-            await this.stopProjectByName(target);
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ success: true, deleted: target }));
-            return;
+          const rawTarget = body?.name || body?.projectName;
+          if (rawTarget) {
+            target = String(rawTarget).trim();
           }
-        } catch {}
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Project name is required' }));
-        return;
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Invalid JSON payload' }));
+          return;
+        }
+
+        if (!target) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Project name is required' }));
+          return;
+        }
+
+        if (target.toLowerCase() === 'system') {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Cannot delete the system entry' }));
+          return;
+        }
+
+        try {
+          const knownBefore = await getKnownProjects().catch(() => []);
+          const matchedKnown = knownBefore.find(
+            (p) => p.name.toLowerCase() === target!.toLowerCase()
+          );
+
+          let hostsCleared = true;
+          let hostsError: string | undefined;
+          try {
+            await clearHostsBlock(target);
+          } catch (err: any) {
+            hostsCleared = false;
+            hostsError = err?.message || 'Failed to update system hosts file';
+          }
+
+          await this.stopProjectByName(target);
+          if (matchedKnown?.services) {
+            for (const s of matchedKnown.services) {
+              if (s.domain) {
+                this.routes.delete(s.domain.toLowerCase().trim());
+              }
+            }
+          }
+          await unregisterProjectFromGlobalRegistry(target, !hostsCleared);
+          ReverseProxyServer.clearLogs(target);
+
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              success: true,
+              deleted: target,
+              hostsCleared,
+              ...(hostsError ? { hostsError } : {}),
+            })
+          );
+          return;
+        } catch (err: any) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              success: false,
+              error: err?.message || 'Failed to delete project',
+            })
+          );
+          return;
+        }
       }
 
       if (apiPath === 'projects/customize' && req.method === 'POST') {
@@ -1086,7 +1146,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.7',
+            version: '1.1.9',
             projects: Array.from(this.projects.values()),
           })
         );
@@ -1238,7 +1298,10 @@ export class ReverseProxyServer {
       }
 
       // When multiple projects are running and no specific target selected, show Gateway Hub
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      });
       res.end(this.renderGatewayHubHtml());
       return;
     }
@@ -1409,15 +1472,26 @@ export class ReverseProxyServer {
   }
 
   public unregisterProject(projectName: string): void {
-    const project = this.projects.get(projectName);
+    let actualKey = projectName;
+    let project = this.projects.get(projectName);
+    if (!project) {
+      const lower = projectName.toLowerCase();
+      for (const [key, val] of this.projects.entries()) {
+        if (key.toLowerCase() === lower) {
+          actualKey = key;
+          project = val;
+          break;
+        }
+      }
+    }
     if (!project) return;
 
     for (const route of project.routes) {
       this.routes.delete(route.domain.toLowerCase().trim());
     }
-    this.projects.delete(projectName);
+    this.projects.delete(actualKey);
 
-    if (this.activeLocalhostTarget === projectName) {
+    if (this.activeLocalhostTarget?.toLowerCase() === actualKey.toLowerCase()) {
       this.activeLocalhostTarget = undefined;
     }
   }
