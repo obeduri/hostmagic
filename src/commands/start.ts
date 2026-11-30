@@ -9,6 +9,7 @@ import { ensureSystemHostsEntry, syncHostsBlock } from '../core/hosts.js';
 import { flushDnsCache } from '../core/dns.js';
 import { freePortIfOccupied } from '../core/port-killer.js';
 import { registerProjectInGlobalRegistry } from '../core/registry.js';
+import { CONCRETE_MARK, printConcreteBanner } from '../core/cli-banner.js';
 import type { HostmagicConfig } from '../types.js';
 
 export interface StartCommandOptions {
@@ -47,41 +48,6 @@ export async function openBrowser(url: string): Promise<void> {
   }
 }
 
-function stripAnsi(str: string): string {
-  return str.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
-}
-
-function getVisualWidth(str: string): number {
-  const clean = stripAnsi(str);
-  let width = 0;
-  for (const char of clean) {
-    const code = char.codePointAt(0);
-    if (!code) continue;
-    if (code === 0x200D || (code >= 0xFE00 && code <= 0xFE0F)) {
-      continue;
-    }
-    if (
-      code === 0x26A1 || // ⚡
-      code === 0x2728 || // ✨
-      (code >= 0x1F300 && code <= 0x1FAFF) ||
-      (code >= 0x2600 && code <= 0x27BF) ||
-      (code >= 0x1100 && code <= 0x115F) ||
-      (code >= 0x2E80 && code <= 0xA4CF && code !== 0x303F) ||
-      (code >= 0xAC00 && code <= 0xD7A3) ||
-      (code >= 0xF900 && code <= 0xFAFF) ||
-      (code >= 0xFE10 && code <= 0xFE19) ||
-      (code >= 0xFE30 && code <= 0xFE6F) ||
-      (code >= 0xFF00 && code <= 0xFF60) ||
-      (code >= 0xFFE0 && code <= 0xFFE6)
-    ) {
-      width += 2;
-    } else {
-      width += 1;
-    }
-  }
-  return width;
-}
-
 function printStartBanner(
   port: number,
   oauthPort?: number,
@@ -91,63 +57,46 @@ function printStartBanner(
   const sections: string[][] = [];
 
   // Title
-  sections.push([`  ✨ Hostmagic Gateway & Settings Server`]);
+  sections.push([`  ${CONCRETE_MARK} ${pc.bold('Hostmagic Gateway & Settings Server')}`]);
 
   // URLs
   const urlSection: string[] = [];
   const settingsUrl = port === 80 ? 'http://hostmagic.settings' : `http://hostmagic.settings:${port}`;
-  urlSection.push(`  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green(settingsUrl))}`);
+  urlSection.push(`  ▪ ${pc.red(pc.bold('[SETTINGS]'))} ${pc.bold('hostmagic.settings')}: ${pc.underline(settingsUrl)}`);
 
   if (oauthPort) {
     const oauthUrl = `http://localhost:${oauthPort}`;
-    urlSection.push(`  • ${pc.blue('[OAUTH]   ')} ${pc.bold(`localhost:${oauthPort}`)}: ${pc.underline(pc.green(oauthUrl))} ${pc.dim('(OAuth Bridge)')}`);
+    urlSection.push(`  ▪ ${pc.dim('[OAUTH]   ')} ${pc.bold(`localhost:${oauthPort}`)}: ${pc.underline(oauthUrl)} ${pc.dim('(OAuth Bridge)')}`);
   }
 
   const localUrl = port === 80 ? 'http://localhost' : `http://localhost:${port}`;
-  urlSection.push(`  • ${pc.yellow('[GATEWAY] ')} ${pc.bold(`localhost:${port}`)}: ${pc.underline(pc.green(localUrl))} ${pc.dim('(Reverse Proxy)')}`);
+  urlSection.push(`  ▪ ${pc.bold('[GATEWAY] ')} ${pc.bold(`localhost:${port}`)}: ${pc.underline(localUrl)} ${pc.dim('(Reverse Proxy)')}`);
   sections.push(urlSection);
 
   // Preloaded project
   if (project && project.routes.length > 0) {
     const projectSection: string[] = [];
-    projectSection.push(`  📦 Preloaded Project: ${pc.cyan(project.name)}`);
+    projectSection.push(`  ▪ Preloaded Project: ${pc.bold(project.name)}`);
     for (const route of project.routes) {
       const routeUrl = port === 80 ? `http://${route.domain}` : `http://${route.domain}:${port}`;
-      projectSection.push(`    ↳ ${pc.bold(route.serviceName || route.domain)}: ${pc.underline(pc.green(routeUrl))}`);
+      projectSection.push(`    -> ${pc.bold(route.serviceName || route.domain)}: ${pc.underline(routeUrl)}`);
     }
     sections.push(projectSection);
   }
 
   // Auto-started projects
   if (autoStarted && autoStarted.length > 0) {
-    sections.push([`  ⚡ Auto-started Projects: ${pc.cyan(autoStarted.join(', '))}`]);
+    sections.push([`  ▪ Auto-started Projects: ${pc.bold(autoStarted.join(', '))}`]);
   }
 
   // Footer instructions
   sections.push([
-    pc.dim('  ⚡ Central Gateway active (listening for multi-project traffic)'),
-    pc.dim('  Ready to route any project started with `hm dev`.'),
-    pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop the server.'),
+    `  ${pc.dim('Central Gateway active (listening for multi-project traffic)')}`,
+    `  ${pc.dim('Ready to route any project started with `hm dev`.')}`,
+    `  ${pc.dim('Press ESC or Ctrl+C at any time to gracefully stop the server.')}`,
   ]);
 
-  // Compute maximum visual width dynamically
-  const allLines = sections.flat();
-  const maxContentWidth = Math.max(...allLines.map((l) => getVisualWidth(l)), 68);
-  const boxWidth = maxContentWidth + 2;
-  const line = '─'.repeat(boxWidth);
-
-  console.log(pc.magenta(`\n┌${line}┐`));
-  sections.forEach((section, index) => {
-    if (index > 0) {
-      console.log(pc.magenta(`├${line}┤`));
-    }
-    for (const item of section) {
-      const vWidth = getVisualWidth(item);
-      const pad = Math.max(0, boxWidth - vWidth);
-      console.log(pc.magenta('│') + item + ' '.repeat(pad) + pc.magenta('│'));
-    }
-  });
-  console.log(pc.magenta(`└${line}┘\n`));
+  printConcreteBanner(sections);
 }
 
 
