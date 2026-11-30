@@ -217,94 +217,44 @@ export async function runCommand(): Promise<void> {
   await manager.waitForAll();
 }
 
-function stripAnsi(str: string): string {
-  return str.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
-}
-
-function getVisualWidth(str: string): number {
-  const clean = stripAnsi(str);
-  let width = 0;
-  for (const char of clean) {
-    const code = char.codePointAt(0);
-    if (!code) continue;
-    if (code === 0x200D || (code >= 0xFE00 && code <= 0xFE0F)) {
-      continue;
-    }
-    if (
-      code === 0x26A1 || // ⚡
-      code === 0x2728 || // ✨
-      (code >= 0x1F300 && code <= 0x1FAFF) ||
-      (code >= 0x2600 && code <= 0x27BF) ||
-      (code >= 0x1100 && code <= 0x115F) ||
-      (code >= 0x2E80 && code <= 0xA4CF && code !== 0x303F) ||
-      (code >= 0xAC00 && code <= 0xD7A3) ||
-      (code >= 0xF900 && code <= 0xFAFF) ||
-      (code >= 0xFE10 && code <= 0xFE19) ||
-      (code >= 0xFE30 && code <= 0xFE6F) ||
-      (code >= 0xFF00 && code <= 0xFF60) ||
-      (code >= 0xFFE0 && code <= 0xFFE6)
-    ) {
-      width += 2;
-    } else {
-      width += 1;
-    }
-  }
-  return width;
-}
+import { CONCRETE_MARK, printConcreteBanner } from '../core/cli-banner.js';
 
 function printBanner(projectName: string, services: ServiceRuntimeInfo[], isGatewayClient?: boolean): void {
   const sections: string[][] = [];
 
   // Title
-  sections.push([`  🚀 Hostmagic running [${pc.cyan(projectName)}]`]);
+  sections.push([`  ${CONCRETE_MARK} ${pc.bold(`Hostmagic [${projectName}]`)}`]);
 
   // Services & URLs
   const serviceSection: string[] = [];
   for (const info of services) {
     const role =
       info.service.type === 'frontend'
-        ? pc.cyan('[FRONTEND]')
+        ? pc.red(pc.bold('[FRONTEND]'))
         : info.service.type === 'backend'
-        ? pc.magenta('[BACKEND] ')
-        : pc.yellow('[CUSTOM]  ');
+        ? pc.bold('[BACKEND] ')
+        : pc.dim('[CUSTOM]  ');
 
-    serviceSection.push(`  • ${role} ${pc.bold(info.service.name)}: ${pc.underline(pc.green(info.url))}`);
+    serviceSection.push(`  ▪ ${role} ${pc.bold(info.service.name)}: ${pc.underline(info.url)}`);
   }
 
   // Settings Dashboard URL
-  serviceSection.push(`  • ${pc.cyan('[SETTINGS]')} ${pc.bold('hostmagic.settings')}: ${pc.underline(pc.green('http://hostmagic.settings'))}`);
+  serviceSection.push(`  ▪ ${pc.red(pc.bold('[SETTINGS]'))} ${pc.bold('hostmagic.settings')}: ${pc.underline('http://hostmagic.settings')}`);
 
   if (services.some((s) => s.service.type === 'frontend')) {
-    serviceSection.push(`  • ${pc.blue('[OAUTH]   ')} ${pc.bold('localhost:3000')}: ${pc.underline(pc.green('http://localhost:3000'))} ${pc.dim('(OAuth)')}`);
+    serviceSection.push(`  ▪ ${pc.dim('[OAUTH]   ')} ${pc.bold('localhost:3000')}: ${pc.underline('http://localhost:3000')} ${pc.dim('(OAuth Bridge)')}`);
   }
   sections.push(serviceSection);
 
   // Footer instructions
   const proxyMsg = isGatewayClient
-    ? '  ⚡ Joined shared Port 80 Gateway (multi-project concurrent mode)'
-    : '  ⚡ Port 80 Gateway active (multi-project concurrent reverse proxy)';
+    ? 'Joined shared Port 80 Gateway (multi-project concurrent mode)'
+    : 'Port 80 Gateway active (multi-project concurrent reverse proxy)';
   sections.push([
-    pc.dim(proxyMsg),
-    pc.dim('  Press ESC or Ctrl+C at any time to gracefully stop all services.'),
+    `  ${pc.dim(proxyMsg)}`,
+    `  ${pc.dim('Press ESC or Ctrl+C at any time to gracefully stop all services.')}`,
   ]);
 
-  // Compute maximum visual width dynamically
-  const allLines = sections.flat();
-  const maxContentWidth = Math.max(...allLines.map((l) => getVisualWidth(l)), 68);
-  const boxWidth = maxContentWidth + 2;
-  const line = '─'.repeat(boxWidth);
-
-  console.log(pc.magenta(`┌${line}┐`));
-  sections.forEach((section, index) => {
-    if (index > 0) {
-      console.log(pc.magenta(`├${line}┤`));
-    }
-    for (const item of section) {
-      const vWidth = getVisualWidth(item);
-      const pad = Math.max(0, boxWidth - vWidth);
-      console.log(pc.magenta('│') + item + ' '.repeat(pad) + pc.magenta('│'));
-    }
-  });
-  console.log(pc.magenta(`└${line}┘\n`));
+  printConcreteBanner(sections);
 }
 

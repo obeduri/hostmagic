@@ -1,0 +1,207 @@
+name: Release Multi-OS Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies & verify
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Read package version
+        id: meta
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Write-Output "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build Windows standalone binary & archive
+        run: npm run build:installers -- --target windows-x64
+
+      - name: Build Inno Setup Windows installer
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DAppVersion=${{ steps.meta.outputs.version }}" installers\native\windows\hostmagic.iss
+
+      - name: Smoke test Windows standalone binary
+        shell: pwsh
+        run: |
+          $v = & ".\dist\installers\stage\windows-x64\hostmagic.exe" --version
+          if ($v.Trim() -ne "${{ steps.meta.outputs.version }}") {
+            throw "Expected version ${{ steps.meta.outputs.version }}, got $v"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-windows
+          path: |
+            dist/installers/*.zip
+            dist/installers/HostmagicSetup-*.exe
+            dist/installers/install.ps1
+            dist/installers/uninstall.ps1
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies & verify
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Read package version
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS standalone binaries & archives
+        run: npm run build:installers -- --target darwin-arm64,darwin-x64
+
+      - name: Build native universal macOS .pkg installer
+        run: |
+          chmod +x installers/native/macos/build-pkg.sh
+          ./installers/native/macos/build-pkg.sh \
+            "${{ steps.meta.outputs.version }}" \
+            dist/installers \
+            dist/installers/stage/darwin-arm64/hostmagic \
+            dist/installers/stage/darwin-x64/hostmagic
+
+      - name: Smoke test native macOS binary
+        run: |
+          ARCH_TARGET="$(uname -m | grep -q arm64 && echo darwin-arm64 || echo darwin-x64)"
+          VER="$("./dist/installers/stage/${ARCH_TARGET}/hostmagic" --version)"
+          [ "$VER" = "${{ steps.meta.outputs.version }}" ]
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-macos
+          path: |
+            dist/installers/*.tar.gz
+            dist/installers/Hostmagic-*.pkg
+            dist/installers/install.sh
+            dist/installers/uninstall.sh
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install RPM packaging tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+
+      - name: Install dependencies & verify
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Read package version
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build Linux standalone binaries & archives
+        run: npm run build:installers -- --target linux-x64,linux-arm64
+
+      - name: Build native .deb and .rpm packages
+        run: |
+          chmod +x installers/native/linux/build-deb.sh installers/native/linux/build-rpm.sh
+          ./installers/native/linux/build-deb.sh "${{ steps.meta.outputs.version }}" amd64 dist/installers/stage/linux-x64/hostmagic dist/installers
+          ./installers/native/linux/build-deb.sh "${{ steps.meta.outputs.version }}" arm64 dist/installers/stage/linux-arm64/hostmagic dist/installers
+          ./installers/native/linux/build-rpm.sh "${{ steps.meta.outputs.version }}" x86_64 dist/installers/stage/linux-x64/hostmagic dist/installers
+          ./installers/native/linux/build-rpm.sh "${{ steps.meta.outputs.version }}" aarch64 dist/installers/stage/linux-arm64/hostmagic dist/installers
+
+      - name: Smoke test Linux x64 binary
+        run: |
+          VER="$(./dist/installers/stage/linux-x64/hostmagic --version)"
+          [ "$VER" = "${{ steps.meta.outputs.version }}" ]
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-linux
+          path: |
+            dist/installers/*.tar.gz
+            dist/installers/*.deb
+            dist/installers/*.rpm
+
+  publish-release:
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate unified SHA-256 checksums
+        working-directory: artifacts
+        run: |
+          rm -f checksums-sha256.txt
+          sha256sum * > checksums-sha256.txt
+          cat checksums-sha256.txt
+
+      - name: Publish GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*

@@ -7,13 +7,14 @@ import { cleanCommand } from './commands/clean.js';
 import { hostfileCommand } from './commands/hostfile.js';
 import { refreshSettingsCommand } from './commands/refresh-settings.js';
 import { autostartCommand } from './commands/autostart.js';
+import { HOSTMAGIC_VERSION } from './core/version.js';
 
 const program = new Command();
 
 program
   .name('hostmagic')
   .description('Automate local fullstack dev with .test domains, ephemeral ports, and universal OAuth 2.0 on macOS, Linux, and Windows (alias: hm)')
-  .version('1.1.7')
+  .version(HOSTMAGIC_VERSION)
   .option('-rs, --refresh-settings', 'Refresh hostmagic.settings dashboard and routes on the running gateway')
   .option('--rs', 'Alias for --refresh-settings')
   .option('-H, --hostfile', 'Open the system hosts file in your default editor across macOS, Linux, and Windows')

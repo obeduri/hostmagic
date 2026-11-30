@@ -28,7 +28,16 @@ import {
   getAutostartStatus,
 } from './autostart.js';
 import { SUPPORTED_IDES, launchIde, type IdeDefinition } from './ide-launcher.js';
-import { getLogoBuffer, getLogoDataUri, getPwaManifest, getPwaServiceWorker } from './pwa-assets.js';
+import {
+  getFaviconHtmlLinks,
+  getFaviconIcoBuffer,
+  getLogoBuffer,
+  getLogoDataUri,
+  getLogoPngBuffer,
+  getPwaManifest,
+  getPwaServiceWorker,
+} from './pwa-assets.js';
+import { HOSTMAGIC_VERSION } from './version.js';
 import type {
   HostmagicConfig,
   DashboardProjectInfo,
@@ -51,6 +60,49 @@ export interface ProjectRegistration {
 
 export interface ReverseProxyServerOptions {
   showProjectLogs?: boolean;
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function renderOAuthRedirectHtml(targetUrl: string, targetDomain: string): string {
+  const safeDomain = escapeHtmlText(targetDomain);
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OAuth Bridge Redirect</title>
+    ${getFaviconHtmlLinks()}
+    <style>
+      body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f4f3ee;color:#0a0a0a;font-family:system-ui,-apple-system,sans-serif;}
+      .card{background:#ffffff;border:2px solid #66665f;padding:20px 24px;max-width:460px;width:100%;}
+      .tag{display:inline-block;background:#d93200;color:#fff;font-weight:700;font-size:11px;padding:2px 7px;margin-bottom:10px;font-family:monospace;}
+      p{margin:0;font-size:14px;font-family:monospace;}
+      @media(prefers-color-scheme:dark){body{background:#2a2a2a;color:#f4f3ee;}.card{background:#0b0b0a;border-color:#161616;}.tag{background:#d93200;}}
+    </style>
+    <script>
+      var target = ${JSON.stringify(targetUrl)};
+      if (window.location.hash) {
+        window.location.replace(target + window.location.hash);
+      } else {
+        window.location.replace(target);
+      }
+    </script>
+  </head>
+  <body>
+    <div class="card">
+      <div class="tag">OAUTH 2.0 BRIDGE</div>
+      <p>Redirecting to ${safeDomain}...</p>
+    </div>
+  </body>
+</html>`;
 }
 
 export class ReverseProxyServer {
@@ -349,12 +401,42 @@ export class ReverseProxyServer {
         res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(`
           <!DOCTYPE html>
-          <html>
-            <head><title>Hostmagic - Service Starting</title></head>
-            <body style="font-family: system-ui, -apple-system, sans-serif; padding: 40px; background: #0f172a; color: #f8fafc; text-align: center;">
-              <h1 style="color: #c084fc;">🧙‍♂️ Hostmagic Gateway</h1>
-              <p style="font-size: 1.2rem;">Service <strong>${host}</strong> is starting up on internal port <code>${targetPort || 'unknown'}</code>...</p>
-              <p style="color: #94a3b8;">Please refresh in a few seconds.</p>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>Hostmagic - Service Starting</title>
+              ${getFaviconHtmlLinks()}
+              <link rel="preconnect" href="https://fonts.googleapis.com" />
+              <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+              <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Schibsted+Grotesk:wght@500;700;800&display=swap" rel="stylesheet" />
+              <style>
+                :root { --bg:#f4f3ee; --surface:#ffffff; --ink:#0a0a0a; --muted:#4a4a45; --border:#66665f; --accent:#d93200; --accent-text:#b82a00; }
+                @media (prefers-color-scheme: dark) { :root { --bg:#2a2a2a; --surface:#0b0b0a; --ink:#f4f3ee; --muted:#c2c0b6; --border:#161616; --accent:#d93200; --accent-text:#ff5d2e; } }
+                * { box-sizing:border-box; margin:0; padding:0; }
+                body { font-family:'Schibsted Grotesk',system-ui,sans-serif; min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:24px; background:var(--bg); color:var(--ink); }
+                .ledger { width:100%; max-width:540px; background:var(--surface); border:2px solid var(--border); }
+                .head { padding:14px 20px; border-bottom:2px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+                .brand { font-weight:800; font-size:15px; letter-spacing:-0.02em; display:flex; align-items:center; gap:8px; }
+                .mark { width:22px; height:22px; background:var(--accent); color:#fff; display:inline-grid; place-items:center; font-weight:800; font-size:13px; border:1px solid var(--border); }
+                .stamp { font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:700; color:var(--accent-text); }
+                .body { padding:24px 20px; }
+                h1 { font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:700; margin-bottom:10px; }
+                p { font-size:14px; color:var(--muted); line-height:1.5; }
+                code { font-family:'IBM Plex Mono',monospace; color:var(--ink); font-weight:700; }
+              </style>
+            </head>
+            <body>
+              <div class="ledger">
+                <div class="head">
+                  <div class="brand"><span class="mark">H</span><span>Hostmagic Gateway</span></div>
+                  <span class="stamp">503 &middot; STARTING</span>
+                </div>
+                <div class="body">
+                  <h1>${host}</h1>
+                  <p>Upstream service is starting up on internal port <code>:${targetPort || 'unknown'}</code>. Refresh in a few seconds.</p>
+                </div>
+              </div>
             </body>
           </html>
         `);
@@ -420,24 +502,7 @@ export class ReverseProxyServer {
       }
 
       res.writeHead(statusCode, headers);
-      res.end(`<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <title>OAuth Bridge Redirect</title>
-    <script>
-      var target = ${JSON.stringify(targetUrl)};
-      if (window.location.hash) {
-        window.location.replace(target + window.location.hash);
-      } else {
-        window.location.replace(target);
-      }
-    </script>
-  </head>
-  <body>
-    <p>Redirecting to ${targetDomain}...</p>
-  </body>
-</html>`);
+      res.end(renderOAuthRedirectHtml(targetUrl, targetDomain));
       return;
     }
 
@@ -502,7 +567,7 @@ export class ReverseProxyServer {
       return;
     }
 
-    // PWA Logo, Favicon & App Icons (magichost.webp)
+    // PWA Logo, Favicon & App Icons
     if (
       pathname === '/__hostmagic/magichost.webp' ||
       pathname === '/__hostmagic/logo.webp' ||
@@ -518,15 +583,21 @@ export class ReverseProxyServer {
       )) ||
       (pathname === '/favicon.ico' && !this.routes.has(host))
     ) {
-      const logoBuffer = getLogoBuffer();
       const isIco = pathname.endsWith('.ico');
+      const isPng = pathname.endsWith('.png');
+      const assetBuffer = isIco
+        ? getFaviconIcoBuffer()
+        : isPng
+        ? getLogoPngBuffer()
+        : getLogoBuffer();
+      const contentType = isIco ? 'image/x-icon' : isPng ? 'image/png' : 'image/webp';
       res.writeHead(200, {
-        'Content-Type': isIco ? 'image/x-icon' : 'image/webp',
+        'Content-Type': contentType,
         'Cache-Control': 'public, max-age=86400',
         'Access-Control-Allow-Origin': '*',
-        'Content-Length': logoBuffer.length,
+        'Content-Length': assetBuffer.length,
       });
-      res.end(logoBuffer);
+      res.end(assetBuffer);
       return;
     }
 
@@ -587,7 +658,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.7',
+            version: HOSTMAGIC_VERSION,
             projects: Array.from(this.projects.values()),
             routes: allRoutes,
           })
@@ -1086,7 +1157,7 @@ export class ReverseProxyServer {
         res.end(
           JSON.stringify({
             hostmagic: true,
-            version: '1.1.7',
+            version: HOSTMAGIC_VERSION,
             projects: Array.from(this.projects.values()),
           })
         );
@@ -1209,24 +1280,7 @@ export class ReverseProxyServer {
           }
 
           res.writeHead(statusCode, headers);
-          res.end(`<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <title>OAuth Bridge Redirect</title>
-    <script>
-      var target = ${JSON.stringify(targetUrl)};
-      if (window.location.hash) {
-        window.location.replace(target + window.location.hash);
-      } else {
-        window.location.replace(target);
-      }
-    </script>
-  </head>
-  <body>
-    <p>Redirecting to ${targetDomain}...</p>
-  </body>
-</html>`);
+          res.end(renderOAuthRedirectHtml(targetUrl, targetDomain));
           return;
         }
       }
@@ -2114,254 +2168,314 @@ export class ReverseProxyServer {
       });
     } catch {}
 
-    const safeHost = cleanHost
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-
-    const safeProjectName = matchedProject?.name
-      ? matchedProject.name
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#039;')
-      : '';
+    const safeHost = escapeHtmlText(cleanHost);
+    const safeProjectName = matchedProject?.name ? escapeHtmlText(matchedProject.name) : '';
 
     const primaryIdeIds = ['antigravity', 'claude', 'codex', 'vscode', 'cursor', 'terminal'];
     const primaryIdes = SUPPORTED_IDES.filter((i) => primaryIdeIds.includes(i.id));
     const moreIdes = SUPPORTED_IDES.filter((i) => !primaryIdeIds.includes(i.id));
 
-    const primaryButtonsHtml = primaryIdes
-      .map(
-        (ide) => `
-        <button type="button" class="btn-ide primary-ide ide-item" data-search="${ide.name.toLowerCase()}" onclick="openInIde('${ide.id}', '${safeProjectName}', '${safeHost}')" title="${ide.name}">
+    const renderIdeButton = (ide: IdeDefinition, variantClass: string): string => `
+        <button type="button" class="btn-ide ${variantClass} ide-item" data-search="${ide.name.toLowerCase()}" onclick="openInIde('${ide.id}', '${safeProjectName}', '${safeHost}')" title="${ide.name}">
           <span>${ide.name}</span>
-        </button>`
-      )
-      .join('');
+          <span aria-hidden="true" style="font-family: 'IBM Plex Mono', monospace; font-size: 11px;">&rarr;</span>
+        </button>`;
 
-    const moreButtonsHtml = moreIdes
-      .map(
-        (ide) => `
-        <button type="button" class="btn-ide more-ide-item ide-item" data-search="${ide.name.toLowerCase()}" onclick="openInIde('${ide.id}', '${safeProjectName}', '${safeHost}')" title="${ide.name}">
-          <span>${ide.name}</span>
-        </button>`
-      )
-      .join('');
+    const primaryButtonsHtml = primaryIdes.map((ide) => renderIdeButton(ide, 'primary-ide')).join('');
+    const moreButtonsHtml = moreIdes.map((ide) => renderIdeButton(ide, 'more-ide-item')).join('');
 
     return `<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hostmagic - ${matchedProject ? 'Route Inactive' : 'Host Not Found'}</title>
   <link rel="manifest" href="/__hostmagic/manifest.json" />
-  <link rel="icon" type="image/webp" href="${getLogoDataUri()}" />
-  <link rel="apple-touch-icon" href="${getLogoDataUri()}" />
-  <meta name="theme-color" content="#121212" />
+  ${getFaviconHtmlLinks()}
+  <meta name="theme-color" content="#f4f3ee" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Hostmagic" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg: #121212;
-      --card-bg: #1e1e1e;
-      --border: #333333;
-      --border-focus: #78a9ff;
-      --text-main: #f4f4f4;
-      --text-sub: #a8a8a8;
-      --text-dim: #6f6f6f;
-      --primary: #0f62fe;
-      --primary-hover: #0353e9;
-      --secondary: #2c2c2c;
-      --secondary-hover: #3d3d3d;
-      --amber: #f1c21b;
-      --amber-bg: rgba(241, 194, 27, 0.12);
-      --red: #fa4d56;
-      --red-bg: rgba(250, 77, 86, 0.12);
-      --green: #42be65;
-      --green-bg: rgba(66, 190, 101, 0.12);
+    :root, [data-theme="light"] {
+      --bg: #f4f3ee;
+      --surface: #ffffff;
+      --surface-alt: #ebe9e1;
+      --surface-hover: #e5e2d8;
+      --control-bg: #ffffff;
+      --ink: #0a0a0a;
+      --ink-secondary: #4a4a45;
+      --ink-muted: #66665f;
+      --border-strong: #66665f;
+      --border-rule: #d3d0c5;
+      --border-hover: #0a0a0a;
+      --accent: #d93200;
+      --accent-hover: #b82a00;
+      --primary-bg: #0a0a0a;
+      --primary-ink: #ffffff;
+      --primary-hover: #262624;
+      --warn-bg: #fef3c7;
+      --warn-ink: #78350f;
+      --warn-border: #9a5200;
+      --red-bg: #fee2e2;
+      --red-ink: #7f1d1d;
+      --red-border: #c81e1e;
+      --green-bg: #dcfce7;
+      --green-ink: #0a4a24;
+      --green-border: #0e6b3a;
+      --info-bg: #e7efff;
+      --info-ink: #0c3b99;
+      --info-border: #1442a6;
+    }
+    [data-theme="dark"] {
+      --bg: #2a2a2a;
+      --surface: #0b0b0a;
+      --surface-alt: #111110;
+      --surface-hover: #1c1c1a;
+      --control-bg: #121211;
+      --ink: #f4f3ee;
+      --ink-secondary: #c2c0b6;
+      --ink-muted: #9f9c92;
+      --border-strong: #161616;
+      --border-rule: #161616;
+      --border-hover: #2c2c29;
+      --accent: #d93200;
+      --accent-hover: #c02c00;
+      --primary-bg: #f4f3ee;
+      --primary-ink: #0a0a0a;
+      --primary-hover: #dcdad0;
+      --warn-bg: #261d09;
+      --warn-ink: #fcd34d;
+      --warn-border: #855b10;
+      --red-bg: #2c1010;
+      --red-ink: #fca5a5;
+      --red-border: #f85149;
+      --green-bg: #0c2617;
+      --green-ink: #6ee79d;
+      --green-border: #1e5c3a;
+      --info-bg: #101b2e;
+      --info-ink: #8bb8ff;
+      --info-border: #3869c9;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background-color: var(--bg);
-      background-image: radial-gradient(circle at 50% 20%, #1a1a24 0%, var(--bg) 80%);
-      color: var(--text-main);
-      min-height: 100vh;
+      color: var(--ink);
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 24px;
+      line-height: 1.45;
     }
     .card {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      max-width: 580px;
+      background: var(--surface);
+      border: 2px solid var(--border-strong);
+      border-radius: 0;
+      max-width: 600px;
       width: 100%;
-      padding: 36px 32px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
       text-align: left;
     }
     .masthead {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 24px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 2px solid var(--border-strong);
+      background: var(--surface);
+      flex-wrap: wrap;
     }
     .brand {
       display: flex;
       align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .brand-logo {
+      width: 26px;
+      height: 26px;
+      object-fit: cover;
+      display: block;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 0;
+    }
+    .masthead-right {
+      display: flex;
+      align-items: center;
       gap: 8px;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
+    }
+    .theme-btn {
+      height: 28px;
+      padding: 0 9px;
+      background: var(--control-bg);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border-strong);
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.1em;
-      color: #78a9ff;
-      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .theme-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      color: var(--ink);
     }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 3px 9px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
+      font-weight: 700;
+      border-radius: 0;
     }
     .badge.inactive {
-      background: var(--amber-bg);
-      color: var(--amber);
-      border: 1px solid rgba(241, 194, 27, 0.3);
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid var(--warn-border);
     }
     .badge.not-found {
       background: var(--red-bg);
-      color: var(--red);
-      border: 1px solid rgba(250, 77, 86, 0.3);
+      color: var(--red-ink);
+      border: 1px solid var(--red-border);
     }
     .badge-dot {
       width: 6px;
       height: 6px;
-      border-radius: 50%;
       background: currentColor;
+      display: inline-block;
+    }
+    .card-body {
+      padding: 26px 24px 28px;
     }
     .host-header {
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 22px;
-      font-weight: 600;
-      color: var(--text-main);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
       word-break: break-all;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .desc {
       font-size: 14px;
       line-height: 1.5;
-      color: var(--text-sub);
-      margin-bottom: 28px;
+      color: var(--ink-secondary);
+      margin-bottom: 22px;
     }
     .desc strong {
-      color: #ffffff;
+      color: var(--ink);
     }
     .project-pill {
       font-family: 'IBM Plex Mono', monospace;
-      background: #2a2a2a;
-      border: 1px solid #444;
-      padding: 2px 6px;
-      color: #a6c8ff;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      padding: 1px 6px;
+      color: var(--ink);
+      font-weight: 600;
       font-size: 13px;
     }
     .actions {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      height: 44px;
-      padding: 0 20px;
-      font-family: 'IBM Plex Sans', sans-serif;
+      height: 42px;
+      padding: 0 18px;
+      font-family: inherit;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 700;
       text-decoration: none;
-      border: none;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 0;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
       width: 100%;
     }
     .btn:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: not-allowed;
     }
     .btn-primary {
-      background: var(--primary);
+      background: var(--accent);
+      border-color: var(--accent);
       color: #ffffff;
     }
     .btn-primary:hover:not(:disabled) {
-      background: var(--primary-hover);
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
     .btn-secondary {
-      background: var(--secondary);
-      color: var(--text-main);
-      border: 1px solid var(--border);
+      background: var(--control-bg);
+      color: var(--ink);
+      border-color: var(--border-strong);
+      font-weight: 600;
     }
     .btn-secondary:hover:not(:disabled) {
-      background: var(--secondary-hover);
-      border-color: #555555;
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
     }
     .btn-ghost {
       background: transparent;
-      color: #78a9ff;
+      border-color: var(--border-rule);
+      color: var(--ink-secondary);
       font-size: 13px;
+      font-weight: 600;
       height: 36px;
-      margin-top: 4px;
     }
     .btn-ghost:hover {
-      text-decoration: underline;
-      color: #a6c8ff;
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
+      color: var(--ink);
     }
     .status-alert {
-      margin-top: 18px;
+      margin-top: 16px;
       padding: 12px 14px;
       font-size: 13px;
       line-height: 1.4;
       display: flex;
       align-items: center;
       gap: 10px;
-      border-left: 3px solid transparent;
-      background: #262626;
+      border: 1.5px solid var(--border-strong);
+      border-left: 5px solid transparent;
+      background: var(--surface-alt);
+      color: var(--ink);
     }
     .status-alert.info {
-      border-color: #0f62fe;
-      color: #d0e2ff;
-      background: rgba(15, 98, 254, 0.1);
+      border-left-color: var(--info-border);
+      color: var(--info-ink);
+      background: var(--info-bg);
     }
     .status-alert.success {
-      border-color: var(--green);
-      color: #defbe6;
+      border-left-color: var(--green-border);
+      color: var(--green-ink);
       background: var(--green-bg);
     }
     .status-alert.error {
-      border-color: var(--red);
-      color: #fff1f1;
+      border-left-color: var(--red-border);
+      color: var(--red-ink);
       background: var(--red-bg);
     }
     .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      border-top-color: #ffffff;
+      width: 15px;
+      height: 15px;
+      border: 2px solid var(--border-rule);
+      border-top-color: currentColor;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       flex-shrink: 0;
@@ -2370,18 +2484,19 @@ export class ReverseProxyServer {
       to { transform: rotate(360deg); }
     }
     .icon {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       fill: none;
       stroke: currentColor;
       stroke-width: 2;
       stroke-linecap: round;
       stroke-linejoin: round;
+      flex-shrink: 0;
     }
     .ide-section {
       margin-top: 24px;
       padding-top: 20px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--border-strong);
     }
     .ide-section-header {
       display: flex;
@@ -2391,16 +2506,12 @@ export class ReverseProxyServer {
       margin-bottom: 12px;
     }
     .ide-section-title {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--text-sub);
-      text-transform: uppercase;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-bottom: 0;
+      gap: 7px;
       white-space: nowrap;
     }
     .ide-search-wrap {
@@ -2415,108 +2526,89 @@ export class ReverseProxyServer {
       position: absolute;
       left: 9px;
       pointer-events: none;
-      color: #78a9ff;
-      opacity: 0.7;
+      color: var(--ink-muted);
     }
     .ide-search-input {
       width: 100%;
-      height: 30px;
-      background: #181820;
-      border: 1px solid #383844;
-      border-radius: 4px;
-      color: #f4f4f4;
-      font-family: 'IBM Plex Sans', sans-serif;
-      font-size: 12px;
+      height: 32px;
+      background: var(--control-bg);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 0;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
       padding: 0 10px 0 28px;
       outline: none;
-      box-sizing: border-box;
-      transition: all 0.15s ease;
+    }
+    .ide-search-input::placeholder {
+      color: var(--ink-muted);
     }
     .ide-search-input:focus {
-      border-color: #78a9ff;
-      background: #1e1e28;
-      box-shadow: 0 0 0 1px #78a9ff;
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
     }
     .ide-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      border-top: 1px solid var(--border-strong);
+      border-left: 1px solid var(--border-strong);
     }
-    @media (max-width: 480px) {
-      .ide-section-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
-      }
-      .ide-search-wrap {
-        width: 100%;
-        max-width: none;
-      }
-      .ide-grid {
-        grid-template-columns: 1fr;
-      }
+    @media (max-width: 520px) {
+      body { padding: 16px; }
+      .masthead, .card-body { padding-left: 16px; padding-right: 16px; }
+      .ide-section-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .ide-search-wrap { width: 100%; max-width: none; }
+      .ide-grid { grid-template-columns: 1fr; }
     }
     .btn-ide {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       height: 38px;
       padding: 0 12px;
-      font-family: 'IBM Plex Sans', sans-serif;
+      font-family: inherit;
       font-size: 13px;
-      font-weight: 500;
-      color: var(--text-main);
-      background: #24242c;
-      border: 1px solid #383844;
-      border-radius: 3px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--control-bg);
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
       cursor: pointer;
-      transition: all 0.15s ease;
-      text-align: center;
+      text-align: left;
       width: 100%;
-      box-sizing: border-box;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      transition: background-color 0.1s ease, color 0.1s ease;
     }
     .btn-ide:hover:not(:disabled) {
-      background: #2f2f3a;
-      border-color: #606076;
-      color: #ffffff;
-      transform: translateY(-1px);
-    }
-    .btn-ide:active:not(:disabled) {
-      transform: translateY(0);
+      background: var(--ink);
+      color: var(--bg);
     }
     .btn-ide.primary-ide {
-      background: #1e2638;
-      border-color: #2e4474;
-      color: #d0e2ff;
-    }
-    .btn-ide.primary-ide:hover:not(:disabled) {
-      background: #263554;
-      border-color: #4589ff;
-      color: #ffffff;
+      font-weight: 700;
     }
     .ide-toggle-btn {
       display: flex;
       align-items: center;
       justify-content: space-between;
       width: 100%;
-      background: transparent;
-      border: 1px dashed #3a3a46;
-      border-radius: 3px;
+      background: var(--surface-alt);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 0;
       padding: 9px 12px;
-      color: #a8a8a8;
+      color: var(--ink);
       font-size: 12px;
+      font-weight: 700;
       font-family: 'IBM Plex Mono', monospace;
       cursor: pointer;
-      transition: all 0.15s ease;
       margin-top: 10px;
     }
     .ide-toggle-btn:hover {
-      color: #ffffff;
-      border-color: #78a9ff;
-      background: rgba(120, 169, 255, 0.05);
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
     }
   </style>
 </head>
@@ -2524,91 +2616,118 @@ export class ReverseProxyServer {
   <div class="card">
     <div class="masthead">
       <div class="brand">
-        <img src="${getLogoDataUri()}" alt="Hostmagic Logo" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: inline-block; vertical-align: middle;" onerror="this.onerror=null; this.src='/__hostmagic/magichost.webp';" />
+        <img class="brand-logo" src="${getLogoDataUri()}" alt="Hostmagic Logo" onerror="this.onerror=null; this.src='/__hostmagic/magichost.webp';" />
         <span>Hostmagic Gateway</span>
       </div>
-      ${
-        matchedProject
-          ? `<div class="badge inactive"><span class="badge-dot"></span>Route Inactive</div>`
-          : `<div class="badge not-found"><span class="badge-dot"></span>Host Not Found</div>`
-      }
-    </div>
-
-    <div class="host-header">${safeHost}</div>
-    
-    <p class="desc">
-      ${
-        matchedProject
-          ? `This route belongs to project <span class="project-pill">${safeProjectName}</span>, but the development service is not currently running.`
-          : `No active local service is currently configured for <strong>${safeHost}</strong>.`
-      }
-    </p>
-
-    <div class="actions">
-      ${
-        matchedProject
-          ? `<button id="btnStart" class="btn btn-primary" onclick="startRoute('${safeProjectName}')">
-              <svg class="icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-              Start ${safeProjectName}
-            </button>
-            <button id="btnInit" class="btn btn-secondary" onclick="initFolder('${safeHost}')">
-              <svg class="icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-              Initialize / Link Folder (hm init)
-            </button>`
-          : `<button id="btnInit" class="btn btn-primary" onclick="initFolder('${safeHost}')">
-              <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-              Initialize Project Folder (hm init)
-            </button>`
-      }
-      <a href="http://${HOSTMAGIC_SETTINGS_DOMAIN}" class="btn btn-ghost">
-        ⚙ Open Hostmagic Settings Hub
-      </a>
-    </div>
-
-    <div class="ide-section">
-      <div class="ide-section-header">
-        <div class="ide-section-title">
-          <svg class="icon" viewBox="0 0 24 24" width="14" height="14"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
-          <span>IDE / Terminal</span>
-        </div>
-        <div class="ide-search-wrap">
-          <svg class="ide-search-icon" viewBox="0 0 24 24" width="13" height="13"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input 
-            type="text" 
-            id="ideSearchInput" 
-            class="ide-search-input" 
-            placeholder="Search IDE..." 
-            oninput="filterIdes()" 
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-      </div>
-
-      <div id="primaryIdeGrid" class="ide-grid">
-        ${primaryButtonsHtml}
-      </div>
-
-      <button type="button" id="allIdesToggleBtn" class="ide-toggle-btn" onclick="toggleAllIdes()">
-        <span>More IDEs &amp; Editors (${moreIdes.length}+)</span>
-        <span id="allIdesToggleIcon">▾</span>
-      </button>
-
-      <div id="allIdesContainer" style="display: none; margin-top: 10px;">
-        <div class="ide-grid">
-          ${moreButtonsHtml}
-        </div>
-      </div>
-
-      <div id="noIdesMatch" style="display: none; padding: 16px 12px; text-align: center; color: var(--text-dim); font-size: 12.5px; font-family: 'IBM Plex Mono', monospace;">
-        No IDE matching search query.
+      <div class="masthead-right">
+        <button type="button" class="theme-btn" id="themeSwitchBtn" onclick="toggleGatewayTheme()">Dark</button>
+        ${
+          matchedProject
+            ? `<div class="badge inactive"><span class="badge-dot"></span>Route Inactive</div>`
+            : `<div class="badge not-found"><span class="badge-dot"></span>Host Not Found</div>`
+        }
       </div>
     </div>
 
-    <div id="statusAlert" class="status-alert" style="display: none;"></div>
+    <div class="card-body">
+      <h1 class="host-header">${safeHost}</h1>
+
+      <p class="desc">
+        ${
+          matchedProject
+            ? `This route belongs to project <span class="project-pill">${safeProjectName}</span>, but the development service is not currently running.`
+            : `No active local service is currently configured for <strong>${safeHost}</strong>.`
+        }
+      </p>
+
+      <div class="actions">
+        ${
+          matchedProject
+            ? `<button id="btnStart" class="btn btn-primary" onclick="startRoute('${safeProjectName}')">
+                <svg class="icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                Start ${safeProjectName}
+              </button>
+              <button id="btnInit" class="btn btn-secondary" onclick="initFolder('${safeHost}')">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                Initialize / Link Folder (hm init)
+              </button>`
+            : `<button id="btnInit" class="btn btn-primary" onclick="initFolder('${safeHost}')">
+                <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                Initialize Project Folder (hm init)
+              </button>`
+        }
+        <a href="http://${HOSTMAGIC_SETTINGS_DOMAIN}" class="btn btn-ghost">
+          Open Hostmagic Settings Hub
+        </a>
+      </div>
+
+      <div class="ide-section">
+        <div class="ide-section-header">
+          <div class="ide-section-title">
+            <svg class="icon" viewBox="0 0 24 24" width="14" height="14"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span>IDE / Terminal</span>
+          </div>
+          <div class="ide-search-wrap">
+            <svg class="ide-search-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input
+              type="text"
+              id="ideSearchInput"
+              class="ide-search-input"
+              placeholder="Search IDE..."
+              oninput="filterIdes()"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+        </div>
+
+        <div id="primaryIdeGrid" class="ide-grid">
+          ${primaryButtonsHtml}
+        </div>
+
+        <button type="button" id="allIdesToggleBtn" class="ide-toggle-btn" onclick="toggleAllIdes()">
+          <span>More IDEs &amp; Editors (${moreIdes.length}+)</span>
+          <span id="allIdesToggleIcon">&#9662;</span>
+        </button>
+
+        <div id="allIdesContainer" style="display: none; margin-top: 10px;">
+          <div class="ide-grid">
+            ${moreButtonsHtml}
+          </div>
+        </div>
+
+        <div id="noIdesMatch" style="display: none; padding: 16px 12px; text-align: center; color: var(--ink-muted); font-size: 12.5px; font-family: 'IBM Plex Mono', monospace;">
+          No IDE matching search query.
+        </div>
+      </div>
+
+      <div id="statusAlert" class="status-alert" style="display: none;"></div>
+    </div>
   </div>
 
   <script>
+    (function initGatewayTheme() {
+      var saved = null;
+      try { saved = localStorage.getItem('hostmagic_theme'); } catch (e) {}
+      var t = saved === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      var btn = document.getElementById('themeSwitchBtn');
+      if (btn) btn.textContent = t === 'dark' ? 'Light' : 'Dark';
+      var meta = document.getElementById('metaThemeColor');
+      if (meta) meta.setAttribute('content', t === 'dark' ? '#2a2a2a' : '#f4f3ee');
+    })();
+
+    function toggleGatewayTheme() {
+      var curr = document.documentElement.getAttribute('data-theme') || 'light';
+      var next = curr === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('hostmagic_theme', next); } catch (e) {}
+      var btn = document.getElementById('themeSwitchBtn');
+      if (btn) btn.textContent = next === 'dark' ? 'Light' : 'Dark';
+      var meta = document.getElementById('metaThemeColor');
+      if (meta) meta.setAttribute('content', next === 'dark' ? '#2a2a2a' : '#f4f3ee');
+    }
+
     const statusAlert = document.getElementById('statusAlert');
     const btnStart = document.getElementById('btnStart');
     const btnInit = document.getElementById('btnInit');

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/obeduri/hostmagic/master/hostmagic-logo.png" alt="Hostmagic - Developer CLI for seamless local fullstack development" width="720" style="max-width: 100%; border-radius: 14px;">
+  <img src="https://raw.githubusercontent.com/obeduri/hostmagic/master/hostmagic-logo.png" alt="Hostmagic - Developer CLI for seamless local fullstack development" width="720" style="max-width: 100%; border: 1px solid #66665f;">
 </p>
 
 # 🧙‍♂️ Hostmagic
@@ -19,10 +19,10 @@
 ## ⚡ Key Features
 
 - 🌐 **Clean `.test` Domains (No Ports!):** Say goodbye to confusing `localhost:3000` and ports at the end of URLs. Your apps run directly on intuitive addresses like `http://my-app.test` and `http://backend.my-app.test`.
-- 🎛️ **IBM Carbon Design System Dashboard (`http://hostmagic.settings`):** Built-in administrative control center crafted with the enterprise IBM Carbon Design System. Features flat dark mode (**Carbon Gray 100** `#161616`) by default, persistent Light/Dark theme switching, `IBM Plex` typography, and strict 0px border-radius engineering.
-- 📂 **Collapsible Project Accordions:** Every project is rendered as an interactive accordion with smooth chevrons and service counters. Accordions default to **collapsed** for a clean multi-project view, and include a global **Expand All / Collapse All** toggle.
-- 🎨 **Project Appearance Customizer:** Personalize each project card with a dedicated **React-Icon** (choose from 24 developer icons like `FiBox`, `FiGlobe`, `FiServer`, `FiDatabase`, `FiTerminal`, `FiCpu`, `FiCode`, `FiZap`) and custom **left-border accent color** (12 IBM Carbon swatches or custom hex picker). Settings sync instantly to `localStorage` and `~/.hostmagic/projects.json`.
-- ⚛️ **Zero-Emoji React-Icons SVG Engine:** Crisp, pixel-perfect vector SVGs (based on Feather / Carbon Icons) replacing all emojis across the entire interface.
+- 🎛️ **Swiss Concrete Ledger (*Concrete Signal*) Dashboard (`http://hostmagic.settings`):** Built-in administrative control center engineered with Neo-Brutalist Swiss typography and zero-radius architecture. Features warm stone Light Mode (`#f4f3ee` paper ground, `#66665f` structural borders) by default, persistent high-contrast Dark Mode (`#2a2a2a` concrete ground, `#161616` borders), `Schibsted Grotesk` + `IBM Plex Mono` typography, International Vermilion (`#d93200`) telemetry accents, and strict `0px` border-radius geometry.
+- 📂 **Collapsible Project Accordions:** Every project is rendered as an interactive accordion with sharp square chevrons and service counters. Accordions default to **collapsed** for a clean multi-project view, and include a global **Expand All / Collapse All** toggle.
+- 🎨 **Project Appearance Customizer:** Personalize each project card with a geometric vector glyph (choose from 24 developer icons such as Box, Globe, Server, Database, Terminal, CPU, Code, Zap) and custom **left-border accent color** (12 high-contrast architectural swatches including International Vermilion `#d93200`, Cobalt, Emerald, and Obsidian, or custom hex picker). Settings sync instantly to `localStorage` and `~/.hostmagic/projects.json`.
+- ⚛️ **Zero-Emoji Monospace SVG Engine:** Crisp geometric vector SVGs and square monolith status blocks replacing decorative emojis across the interface.
 - 🚀 **Standalone Gateway (`hm start`):** Launch a lightweight, persistent Hostmagic Gateway server in the background to serve `hostmagic.settings` and dynamically route between projects as they are launched.
 - 🔄 **Hot-Refresh Settings & DNS (`hm --rs`):** Instantly flush DNS cache, synchronize system hosts, and push updated dashboard templates into the running gateway in memory—without stopping or restarting your background dev servers.
 - 📁 **Native OS Folder Linking:** Link unlinked project folders on disk directly from the web dashboard using native OS dialogs (Windows PowerShell WinForms, macOS AppleScript, and Linux Zenity).
@@ -85,21 +85,40 @@
 
 ### Step 1: Installation & Setup
 
-Run Hostmagic instantly with `npx`, install it globally, or link it locally from source across any operating system:
+Install Hostmagic via standalone native OS installers (zero Node.js or Bun required), package installers, or npm:
 
+#### Standalone One-Line Installers (Recommended — Zero Runtime Dependencies)
+- 🪟 **Windows (PowerShell):**
+  ```powershell
+  irm https://github.com/obeduri/hostmagic/releases/latest/download/install.ps1 | iex
+  ```
+- 🍎 **macOS & 🐧 Linux (Terminal):**
+  ```bash
+  curl -fsSL https://github.com/obeduri/hostmagic/releases/latest/download/install.sh | sh
+  ```
+  > On **Linux**, `install.sh` automatically configures `cap_net_bind_service=+ep` so Hostmagic can bind port `80` without `sudo`. All installers provide both `hostmagic` and `hm` commands and offer optional start-on-boot setup.
+
+#### Native OS Packages
+Download the latest release asset for your operating system from [GitHub Releases](https://github.com/obeduri/hostmagic/releases):
+- **Windows:** `HostmagicSetup-v<version>-windows-x64.exe` (Setup Wizard) or `hostmagic-v<version>-windows-x64.zip` (`install.cmd`)
+- **macOS:** `Hostmagic-v<version>-macos-universal.pkg` (Apple Silicon + Intel) or `.tar.gz`
+- **Debian / Ubuntu:** `hostmagic_<version>_amd64.deb` / `hostmagic_<version>_arm64.deb`
+- **Fedora / RHEL:** `hostmagic-<version>-1.x86_64.rpm` / `hostmagic-<version>-1.aarch64.rpm`
+
+#### Node.js / npm & Source Builds
 ```bash
 # Option A: Run directly with npx (Windows, macOS, Linux)
 npx hostmagic init
 
 # Option B: Install globally via npm (provides both `hostmagic` and `hm`)
 npm install -g hostmagic
-# Note for macOS/Linux users installing into global system paths:
-# sudo npm install -g hostmagic
 
-# Option C: Link locally from source
-git clone https://github.com/hostmagic/hostmagic.git
+# Option C: Build from source (or build standalone multi-OS installers via Bun)
+git clone https://github.com/obeduri/hostmagic.git
 cd hostmagic
 npm install && npm run build && npm link
+# Cross-compile standalone OS bundles into dist/installers/:
+npm run build:installers
 ```
 
 ---
@@ -188,23 +207,23 @@ Open your browser and navigate directly to:
 
 ### Step 5: Administrative Dashboard & Live Logs (`http://hostmagic.settings`)
 
-Hostmagic provides a dedicated local control plane running directly on port 80, crafted following the enterprise **IBM Carbon Design System**:
+Hostmagic provides a dedicated local control plane running directly on port 80, engineered following the **Swiss Concrete Ledger (*Concrete Signal*)** Neo-Brutalist design system:
 
 👉 **Open in browser:** [http://hostmagic.settings](http://hostmagic.settings) *(or `http://localhost/__hostmagic`)*
 
 #### Core Dashboard Capabilities:
-- 🖤 **IBM Carbon Dark Theme by Default:** Designed for developer ergonomics using Carbon Gray 100 (`#161616`) by default, with an instant Light / Dark mode toggle in the masthead header.
-- 📂 **Collapsible Project Accordions:** Clean, space-efficient overview. Project cards default to **collapsed**, displaying the project name, custom icon, status badge, service count, and action controls. Clicking anywhere on the project header smoothly expands or collapses the services table.
+- 🧱 **Swiss Concrete Light & Dark Themes:** Warm stone paper ground (`#f4f3ee`) with `#66665f` architectural borders by default, paired with an instant Light / Dark toggle (`#2a2a2a` concrete ground, `#161616` structural borders) in the masthead header.
+- 📂 **Collapsible Project Accordions:** Clean, space-efficient overview. Project cards default to **collapsed**, displaying the project name, square glyph mark, live telemetry tag, service count, and action controls. Clicking anywhere on the project header expands or collapses the services table.
 - ↕️ **Global Expand / Collapse All:** Instantly expand or collapse all project accordions at once using the toolbar toggle.
-- 🎨 **Appearance Customizer (React-Icons & Border Colors):**
-  - Click **Style** (or click the project name/icon) on any project card to open the *Customize Project Appearance* modal.
-  - **24 React-Icons:** Select from curated developer vector icons (`FiBox`, `FiGlobe`, `FiServer`, `FiDatabase`, `FiCpu`, `FiTerminal`, `FiCode`, `FiZap`, `FiCloud`, `FiShield`, `FiSmartphone`, `FiLayers`, etc.) via a `<select>` dropdown or visual grid.
-  - **Left-Border Color Accent:** Choose from 12 IBM Carbon color swatches (`Blue 60`, `Cyan 50`, `Teal 40`, `Green 50`, `Magenta 50`, `Purple 60`, `Yellow 30`, `Orange 40`, etc.), native color picker, or arbitrary hex string.
+- 🎨 **Appearance Customizer (Icons & Left-Border Accents):**
+  - Click **Config** (or the project icon) on any project card to open the *Customize Project Appearance* modal.
+  - **24 Vector Icons:** Select from curated developer glyphs (Box, Globe, Server, Database, CPU, Terminal, Code, Zap, Cloud, Shield, Smartphone, Layers, etc.) via a visual icon grid or selector.
+  - **Left-Border Color Accent:** Choose from 12 high-contrast architectural color swatches (International Vermilion `#d93200`, Cobalt, Teal, Emerald, Obsidian, Gold, etc.), native color picker, or arbitrary hex string.
   - **Persistence:** Saved immediately in `localStorage` and automatically synchronized to the backend via `POST /__hostmagic/api/projects/customize` (`~/.hostmagic/projects.json`).
 - 📁 **Native OS Folder Linking:** If a project in your registry does not have a linked local path, click **Link Folder** to launch your operating system's native folder browser dialog (PowerShell WinForms on Windows, AppleScript on macOS, Zenity on Linux) and bind the path directly.
 - ▶️ **One-Click Project Runner:** Click **Start** to spawn background development servers for that project; click **Stop** to terminate its process tree safely.
 - 📜 **Live Service Logs:** Click **Logs** on any running service to open the real-time terminal modal with ANSI color parsing and auto-scrolling.
-- 📋 **One-Click Copy Logs:** Click **Copy Logs** to copy clean, ANSI-stripped log history directly to your clipboard.
+- 📋 **One-Click Copy Logs:** Click **Copy** in the terminal header to copy clean, ANSI-stripped log history directly to your clipboard.
 - 🔍 **Search & Filter:** Instantly filter projects, services, ports, and domains in real time.
 - ➕ **Dynamic Route Management:** Register standalone custom domains and target ports without modifying configuration files.
 - 🚀 **OS Start on Boot Toggle:** Easily toggle whether Hostmagic Gateway launches automatically in the background on Operating System boot (Windows Registry/VBScript silent launcher, macOS LaunchAgents, Linux systemd/desktop autostart).
@@ -214,7 +233,7 @@ Hostmagic provides a dedicated local control plane running directly on port 80, 
   - `POST /__hostmagic/api/projects/start` — Starts a project by name or directory path: `{"name": "my-app"}`.
   - `POST /__hostmagic/api/projects/stop` — Stops a running project process tree: `{"name": "my-app"}`.
   - `POST /__hostmagic/api/projects/add` — Registers a project folder path: `{"path": "C:\\path\\to\\project"}`.
-  - `POST /__hostmagic/api/projects/customize` — Updates project icon and left-border color: `{"name": "my-app", "icon": "globe", "color": "#0f62fe"}`.
+  - `POST /__hostmagic/api/projects/customize` — Updates project icon and left-border color: `{"name": "my-app", "icon": "globe", "color": "#d93200"}`.
   - `POST /__hostmagic/api/projects/browse` — Triggers native OS folder dialog to link a project path: `{"name": "my-app"}`.
   - `DELETE /__hostmagic/api/projects` — Unregisters a project from the global dashboard: `{"name": "my-app"}`.
   - `GET /__hostmagic/api/autostart` — Checks if Hostmagic is configured to start on OS boot.
@@ -576,7 +595,7 @@ You can use either `hostmagic` or the shorthand **`hm`** alias interchangeably:
 | `hm clean` | `hostmagic clean` | Remove Hostmagic domain entries from system `hosts` for current project. |
 | | `-a, --all` | Remove Hostmagic entries across **all** projects. |
 | | `-y, --yes` | Skip interactive confirmation warning prompt. |
-| `hm --version` | `hm -V` | Display currently installed version of Hostmagic (e.g. `1.1.6`). |
+| `hm --version` | `hm -V` | Display currently installed version of Hostmagic (e.g. `1.2.0`). |
 | `hm --help` | `hm -h` | Display CLI help menu and list of available options. |
 
 ---
@@ -584,7 +603,7 @@ You can use either `hostmagic` or the shorthand **`hm`** alias interchangeably:
 ## ❓ Troubleshooting & FAQs
 
 ### Q: How do I access the administrative dashboard and service logs?
-Simply start your project with `hm dev` and open [http://hostmagic.settings](http://hostmagic.settings) in any web browser. You'll see all running projects, their clean domains, target ephemeral ports, and live status. Clicking **View Logs** on any service opens a real-time console with a **`📋 Copy Logs`** button to copy clean output directly to your clipboard.
+Simply start your project with `hm dev` and open [http://hostmagic.settings](http://hostmagic.settings) in any web browser. You'll see all running projects, their clean domains, target ephemeral ports, and live status. Clicking **Logs** on any service opens a real-time console with a **`Copy`** button to copy clean output directly to your clipboard.
 
 ### Q: Can I refresh the dashboard or update routes without restarting my servers?
 **Yes!** Run `hm --rs` or `hm --refresh-settings` in any terminal. It hot-pushes the updated dashboard template and route tables directly to the active Port 80 Gateway in memory and flushes your operating system's DNS cache, leaving your Next.js dev servers or backend APIs running without interruption.
