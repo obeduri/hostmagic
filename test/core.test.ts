@@ -42,6 +42,19 @@ assert.ok(!cleanedHosts.includes('hostmagic:test-proj'));
 assert.ok(cleanedHosts.includes('hostmagic:other-proj'));
 assert.ok(cleanedHosts.includes('127.0.0.1 localhost'));
 
+// Test 4b: removeHostsContent is case-insensitive and avoids prefix collisions
+console.log('Test 4b: removeHostsContent (case-insensitive & no prefix collision)');
+const prefixHosts = updateHostsContent(
+  updateHostsContent(initialHosts, 'viviq-admin', ['viviq-admin.test']),
+  'Viviq',
+  ['viviq.test']
+);
+const cleanedViviq = removeHostsContent(prefixHosts, 'viviq');
+assert.ok(!cleanedViviq.includes('viviq.test'), 'Target project domain should be removed');
+assert.ok(!cleanedViviq.includes('# BEGIN hostmagic:Viviq'), 'Target project block should be removed case-insensitively');
+assert.ok(cleanedViviq.includes('# BEGIN hostmagic:viviq-admin'), 'Prefix-sharing project block must be preserved');
+assert.ok(cleanedViviq.includes('127.0.0.1  viviq-admin.test'), 'Prefix-sharing project domain must be preserved');
+
 // Test 5: removeHostsContent for all projects
 console.log('Test 5: removeHostsContent (all projects)');
 const cleanedAll = removeHostsContent(otherProjectHosts, '*');

@@ -93,14 +93,14 @@ export function removeHostsContent(currentContent: string, projectName?: string)
     regex = /# BEGIN hostmagic(?::[^\r\n]*)?[\s\S]*?# END hostmagic(?::[^\r\n]*)?(\r?\n)?/g;
   } else {
     regex = new RegExp(
-      `# BEGIN hostmagic:${escapeRegex(projectName)}[\\s\\S]*?# END hostmagic:${escapeRegex(projectName)}(\\r?\\n)?`,
-      'g'
+      `# BEGIN hostmagic:${escapeRegex(projectName)}[ \\t]*\\r?\\n[\\s\\S]*?# END hostmagic:${escapeRegex(projectName)}[ \\t]*(?:\\r?\\n)?`,
+      'gi'
     );
   }
 
   let updated = currentContent.replace(regex, '');
   if (projectName && projectName !== '*') {
-    const orphanRegex = new RegExp(`^[ \\t]*:${escapeRegex(projectName)}[ \\t]*(?:\\r?\\n|$)`, 'gm');
+    const orphanRegex = new RegExp(`^[ \\t]*:${escapeRegex(projectName)}[ \\t]*(?:\\r?\\n|$)`, 'gim');
     updated = updated.replace(orphanRegex, '');
   } else {
     updated = updated.replace(/^[ \\t]*:[a-zA-Z0-9_-]+[ \\t]*(?:\\r?\\n|$)/gm, '');
@@ -162,7 +162,7 @@ export async function writeHosts(newContent: string): Promise<void> {
 
       await fs.writeFile(tempScriptPath, scriptContent, 'utf-8');
 
-      const psCommand = `try { $proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '${tempScriptPath.replace(/'/g, "''")}') -Verb RunAs -Wait -PassThru; exit $proc.ExitCode } catch { exit 1223 }`;
+      const psCommand = `$ErrorActionPreference = 'Stop'; try { $proc = Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '${tempScriptPath.replace(/'/g, "''")}') -Verb RunAs -Wait -PassThru; if (-not $proc) { exit 1 }; exit $proc.ExitCode } catch { exit 1223 }`;
 
       const result = await execa(
         'powershell.exe',
@@ -241,6 +241,9 @@ export async function clearHostsBlock(projectName?: string): Promise<void> {
 
   const currentContent = await fs.readFile(hostsPath, 'utf-8');
   const newContent = removeHostsContent(currentContent, projectName);
+  if (newContent === currentContent || newContent.trim() === currentContent.trim()) {
+    return;
+  }
   await writeHosts(newContent);
 }
 

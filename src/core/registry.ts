@@ -7,6 +7,7 @@ import type { HostmagicConfig, RegisteredProject, ServiceConfig } from '../types
 
 export interface GlobalRegistry {
   projects: RegisteredProject[];
+  forgotten?: string[];
 }
 
 export function getRegistryDir(): string {
@@ -81,6 +82,15 @@ export async function registerProjectInGlobalRegistry(
     registry.projects.push(entry);
   }
 
+  if (Array.isArray(registry.forgotten)) {
+    registry.forgotten = registry.forgotten.filter(
+      (n) => n.toLowerCase() !== config.name.toLowerCase()
+    );
+    if (registry.forgotten.length === 0) {
+      delete registry.forgotten;
+    }
+  }
+
   await saveRegistry(registry);
   return entry;
 }
@@ -109,13 +119,34 @@ export async function setProjectAutostart(projectName: string, autostart: boolea
   return false;
 }
 
-export async function unregisterProjectFromGlobalRegistry(projectName: string): Promise<boolean> {
+export async function unregisterProjectFromGlobalRegistry(
+  projectName: string,
+  markForgotten = false
+): Promise<boolean> {
   const registry = await loadRegistry();
+  const targetLower = projectName.toLowerCase().trim();
   const initialLength = registry.projects.length;
   registry.projects = registry.projects.filter(
-    (p) => p.name.toLowerCase() !== projectName.toLowerCase()
+    (p) => p.name.toLowerCase() !== targetLower
   );
-  if (registry.projects.length !== initialLength) {
+
+  const currentForgotten = Array.isArray(registry.forgotten) ? registry.forgotten : [];
+  const wasForgotten = currentForgotten.some((n) => n.toLowerCase() === targetLower);
+  const nextForgotten = currentForgotten.filter((n) => n.toLowerCase() !== targetLower);
+  if (markForgotten) {
+    nextForgotten.push(projectName.trim());
+  }
+
+  const forgottenChanged =
+    nextForgotten.length !== currentForgotten.length || markForgotten !== wasForgotten;
+
+  if (nextForgotten.length > 0) {
+    registry.forgotten = nextForgotten;
+  } else {
+    delete registry.forgotten;
+  }
+
+  if (registry.projects.length !== initialLength || forgottenChanged) {
     await saveRegistry(registry);
     return true;
   }
@@ -125,6 +156,11 @@ export async function unregisterProjectFromGlobalRegistry(projectName: string): 
 export async function getKnownProjects(): Promise<RegisteredProject[]> {
   const registry = await loadRegistry();
   const knownMap = new Map<string, RegisteredProject>();
+  const forgottenSet = new Set(
+    (Array.isArray(registry.forgotten) ? registry.forgotten : []).map((n) =>
+      n.toLowerCase().trim()
+    )
+  );
 
   // 1. Load from saved registry (source of truth)
   for (const p of registry.projects) {
@@ -152,7 +188,7 @@ export async function getKnownProjects(): Promise<RegisteredProject[]> {
             .filter(Boolean);
 
           const key = pName.toLowerCase();
-          if (!knownMap.has(key) && domainLines.length > 0) {
+          if (!knownMap.has(key) && !forgottenSet.has(key) && domainLines.length > 0) {
             // Check if current directory's .hostmagic.json matches this project name
             let matchedPath = '';
             const cwdConfigPath = path.join(process.cwd(), '.hostmagic.json');
