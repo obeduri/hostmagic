@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOSTMAGIC_LOGO_BASE64 } from './logo-base64.js';
+import {
+  HOSTMAGIC_FAVICON_ICO_BASE64,
+  HOSTMAGIC_LOGO_BASE64,
+} from './logo-base64.js';
 
 let cachedLogoBuffer: Buffer | null = null;
+let cachedFaviconIcoBuffer: Buffer | null = null;
+let cachedLogoPngBuffer: Buffer | null = null;
 
 /**
  * Attempts to locate and read hostmagic.png across various runtime environments
@@ -47,11 +52,59 @@ export function getLogoBuffer(): Buffer {
 }
 
 /**
- * Returns a data URI for the logo
+ * Returns a data URI for the PNG logo.
  */
 export function getLogoDataUri(): string {
   const buf = getLogoBuffer();
   return `data:image/png;base64,${buf.toString('base64')}`;
+}
+
+/**
+ * Returns multi-resolution Windows/browser ICO bytes for /favicon.ico.
+ */
+export function getFaviconIcoBuffer(): Buffer {
+  if (!cachedFaviconIcoBuffer) {
+    cachedFaviconIcoBuffer = Buffer.from(HOSTMAGIC_FAVICON_ICO_BASE64, 'base64');
+  }
+  return cachedFaviconIcoBuffer;
+}
+
+/**
+ * Returns a data URI for the ICO favicon.
+ */
+export function getFaviconDataUri(): string {
+  return `data:image/x-icon;base64,${getFaviconIcoBuffer().toString('base64')}`;
+}
+
+/**
+ * Returns PNG bytes for PNG favicon and apple-touch-icon consumers.
+ */
+export function getLogoPngBuffer(): Buffer {
+  if (!cachedLogoPngBuffer) {
+    cachedLogoPngBuffer = getLogoBuffer();
+  }
+  return cachedLogoPngBuffer;
+}
+
+/**
+ * Returns a data URI for the PNG icon.
+ */
+export function getLogoPngDataUri(): string {
+  return `data:image/png;base64,${getLogoPngBuffer().toString('base64')}`;
+}
+
+/**
+ * Renders shared HTML favicon and Apple touch icon link tags using embedded assets.
+ */
+export function getFaviconHtmlLinks(): string {
+  const icoUri = getFaviconDataUri();
+  const pngUri = getLogoDataUri();
+  return [
+    `<link rel="icon" type="image/x-icon" href="${icoUri}" />`,
+    `<link rel="icon" type="image/png" sizes="256x256" href="${pngUri}" />`,
+    `<link rel="shortcut icon" href="${icoUri}" />`,
+    `<link rel="apple-touch-icon" href="${pngUri}" />`,
+  ].join('\n  ');
 }
 
 /**
@@ -67,18 +120,18 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
     start_url: startUrl,
     scope: '/',
     display: 'standalone',
-    background_color: '#121212',
-    theme_color: '#0f62fe',
+    background_color: '#f4f3ee',
+    theme_color: '#d93200',
     orientation: 'any',
     icons: [
       {
-        src: '/__hostmagic/hostmagic.png',
+        src: '/__hostmagic/hostmagic.png?v=1.2.0',
         sizes: '256x256',
         type: 'image/png',
         purpose: 'any',
       },
       {
-        src: '/__hostmagic/hostmagic.png',
+        src: '/__hostmagic/hostmagic.png?v=1.2.0',
         sizes: '256x256',
         type: 'image/png',
         purpose: 'maskable',
@@ -92,7 +145,7 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
         url: startUrl,
         icons: [
           {
-            src: '/__hostmagic/hostmagic.png',
+            src: '/__hostmagic/hostmagic.png?v=1.2.0',
             sizes: '256x256',
             type: 'image/png',
           },
@@ -112,8 +165,9 @@ export function getPwaServiceWorker(): string {
 const CACHE_NAME = 'hostmagic-pwa-v4';
 const STATIC_ASSETS = [
   '/__hostmagic/manifest.json',
-  '/__hostmagic/hostmagic.png',
-  'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap'
+  '/__hostmagic/hostmagic.png?v=1.2.0',
+  '/__hostmagic/favicon.ico?v=1.2.0',
+  'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap'
 ];
 
 self.addEventListener('install', (event) => {

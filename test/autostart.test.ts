@@ -6,6 +6,8 @@ import {
   enableAutostart,
   disableAutostart,
   getAutostartStatus,
+  isStandaloneBinary,
+  resolveAutostartInvocation,
 } from '../src/core/autostart.js';
 
 console.log('Running Hostmagic OS Autostart tests...');
@@ -100,6 +102,18 @@ try {
   const autoStarted = await gateway.autoStartProjects();
   assert.ok(Array.isArray(autoStarted));
   gateway.startProjectByNameOrPath = origStart;
+
+  console.log('Test 10: resolveAutostartInvocation supports standalone compiled binaries and runtimes');
+  assert.strictEqual(isStandaloneBinary('C:\\Hostmagic\\bin\\hostmagic.exe', 'file:///$bunfs/root/cli.js'), true);
+  assert.strictEqual(isStandaloneBinary('/usr/local/bin/hm', 'file:///usr/local/bin/hm'), true);
+  assert.strictEqual(isStandaloneBinary('/usr/bin/node', 'file:///repo/src/core/autostart.ts'), false);
+  const compiledInv = resolveAutostartInvocation('C:\\Hostmagic\\bin\\hostmagic.exe', 'file:///$bunfs/root/cli.js');
+  assert.strictEqual(compiledInv.executable, 'C:\\Hostmagic\\bin\\hostmagic.exe');
+  assert.deepStrictEqual(compiledInv.args, ['start']);
+  const nodeInv = resolveAutostartInvocation('/usr/bin/node', 'file:///repo/dist/cli.js', ['/usr/bin/node', '/repo/dist/cli.js']);
+  assert.strictEqual(nodeInv.executable, '/usr/bin/node');
+  assert.strictEqual(nodeInv.args[nodeInv.args.length - 1], 'start');
+  assert.strictEqual(nodeInv.args.length, 2);
 
   console.log('✅ All Hostmagic OS Autostart & Project Autostart tests passed successfully!');
 } finally {

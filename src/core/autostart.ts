@@ -13,9 +13,9 @@ export interface AutostartStatus {
 }
 
 /**
- * Resolves the path to the Hostmagic CLI entry file.
+ * Resolves the path to the Hostmagic CLI entry file when executed via Node or Bun.
  */
-export function getCliEntryPath(): string {
+export function getCliEntryPath(argv: string[] = process.argv): string {
   try {
     const currentFile = fileURLToPath(import.meta.url);
     const distDir = path.dirname(currentFile); // src/core or dist
@@ -26,7 +26,47 @@ export function getCliEntryPath(): string {
     const candidateParentDist = path.resolve(distDir, '../../dist/cli.js');
     if (existsSync(candidateParentDist)) return candidateParentDist;
   } catch {}
-  return process.argv[1] || 'hostmagic';
+  return argv[1] || 'hostmagic';
+}
+
+/**
+ * Detects whether Hostmagic is currently running as a self-contained compiled executable.
+ */
+export function isStandaloneBinary(
+  execPath: string = process.execPath,
+  moduleUrl: string = import.meta.url
+): boolean {
+  if (moduleUrl.includes('$bunfs')) {
+    return true;
+  }
+  const base = path.basename(execPath).toLowerCase();
+  return !/^(node|nodejs|bun|bunx|tsx|ts-node|deno)(\.exe)?$/i.test(base);
+}
+
+/**
+ * Resolves executable and argument vector for launching Hostmagic Gateway at OS login.
+ */
+export function resolveAutostartInvocation(
+  execPath: string = process.execPath,
+  moduleUrl: string = import.meta.url,
+  argv: string[] = process.argv
+): { executable: string; args: string[] } {
+  if (isStandaloneBinary(execPath, moduleUrl)) {
+    return { executable: execPath, args: ['start'] };
+  }
+  return { executable: execPath, args: [getCliEntryPath(argv), 'start'] };
+}
+
+function escapeVbsArg(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\')}"`;
+}
+
+function formatVbsLaunchCommand(executable: string, args: string[]): string {
+  return [executable, ...args].map((part) => `Chr(34) & ${escapeVbsArg(part)} & Chr(34)`).join(' & " " & ');
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /**
@@ -73,15 +113,14 @@ export async function enableAutostart(): Promise<{ success: boolean; error?: str
       await fs.mkdir(hostmagicDir, { recursive: true });
     }
 
-    const execPath = process.execPath;
-    const cliPath = getCliEntryPath();
+    const { executable, args } = resolveAutostartInvocation();
 
     if (platform === 'win32') {
       // Create a background launcher script via VBS to run silently without popping up a console window
       const vbsPath = path.join(hostmagicDir, 'autostart.vbs');
       const vbsContent = [
         'Set WshShell = CreateObject("WScript.Shell")',
-        `WshShell.Run Chr(34) & "${execPath.replace(/\\/g, '\\\\')}" & Chr(34) & " " & Chr(34) & "${cliPath.replace(/\\/g, '\\\\')}" & Chr(34) & " start", 0, False`,
+        `WshShell.Run ${formatVbsLaunchCommand(executable, args)}, 0, False`,
         ''
       ].join('\r\n');
 
@@ -108,6 +147,9 @@ export async function enableAutostart(): Promise<{ success: boolean; error?: str
       }
 
       const plistPath = path.join(agentsDir, 'com.hostmagic.gateway.plist');
+      const plistArgs = [executable, ...args]
+        .map((arg) => `        <string>${escapeXml(arg)}</string>`)
+        .join('\n');
       const plistContent = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -116,18 +158,16 @@ export async function enableAutostart(): Promise<{ success: boolean; error?: str
     <string>com.hostmagic.gateway</string>
     <key>ProgramArguments</key>
     <array>
-        <string>${execPath}</string>
-        <string>${cliPath}</string>
-        <string>start</string>
+${plistArgs}
     </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <false/>
     <key>StandardOutPath</key>
-    <string>${path.join(hostmagicDir, 'autostart.log')}</string>
+    <string>${escapeXml(path.join(hostmagicDir, 'autostart.log'))}</string>
     <key>StandardErrorPath</key>
-    <string>${path.join(hostmagicDir, 'autostart.err')}</string>
+    <string>${escapeXml(path.join(hostmagicDir, 'autostart.err'))}</string>
 </dict>
 </plist>
 `;
@@ -146,9 +186,12 @@ export async function enableAutostart(): Promise<{ success: boolean; error?: str
       }
 
       const desktopPath = path.join(autostartDir, 'hostmagic.desktop');
+      const desktopExec = [executable, ...args]
+        .map((arg) => `"${arg.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
+        .join(' ');
       const desktopContent = `[Desktop Entry]
 Type=Application
-Exec="${execPath}" "${cliPath}" start
+Exec=${desktopExec}
 Hidden=false
 NoDisplay=false
 X-GNOME-Autostart-enabled=true
@@ -227,9 +270,10 @@ export async function disableAutostart(): Promise<{ success: boolean; error?: st
  */
 export async function getAutostartStatus(): Promise<AutostartStatus> {
   const enabled = await isAutostartEnabled();
+  const { executable, args } = resolveAutostartInvocation();
   return {
     enabled,
     platform: process.platform,
-    command: `${process.execPath} ${getCliEntryPath()} start`
+    command: [executable, ...args].join(' ')
   };
 }
