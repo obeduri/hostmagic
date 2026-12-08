@@ -502,18 +502,22 @@ export class ReverseProxyServer {
       return;
     }
 
-    // PWA Logo, Favicon & App Icons (magichost.webp)
+    // PWA Logo, Favicon & App Icons (hostmagic.png)
     if (
+      pathname === '/__hostmagic/hostmagic.png' ||
+      pathname === '/__hostmagic/logo.png' ||
       pathname === '/__hostmagic/magichost.webp' ||
       pathname === '/__hostmagic/logo.webp' ||
       pathname === '/__hostmagic/favicon.ico' ||
       pathname === '/__hostmagic/favicon.png' ||
+      pathname === '/hostmagic.png' ||
       pathname === '/magichost.webp' ||
       (isSettingsHost && (
         pathname === '/favicon.ico' ||
         pathname === '/favicon.png' ||
         pathname === '/apple-touch-icon.png' ||
         pathname === '/apple-touch-icon-precomposed.png' ||
+        pathname === '/logo.png' ||
         pathname === '/logo.webp'
       )) ||
       (pathname === '/favicon.ico' && !this.routes.has(host))
@@ -521,7 +525,7 @@ export class ReverseProxyServer {
       const logoBuffer = getLogoBuffer();
       const isIco = pathname.endsWith('.ico');
       res.writeHead(200, {
-        'Content-Type': isIco ? 'image/x-icon' : 'image/webp',
+        'Content-Type': isIco ? 'image/x-icon' : 'image/png',
         'Cache-Control': 'public, max-age=86400',
         'Access-Control-Allow-Origin': '*',
         'Content-Length': logoBuffer.length,
@@ -2233,7 +2237,7 @@ export class ReverseProxyServer {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hostmagic - ${matchedProject ? 'Route Inactive' : 'Host Not Found'}</title>
   <link rel="manifest" href="/__hostmagic/manifest.json" />
-  <link rel="icon" type="image/webp" href="${getLogoDataUri()}" />
+  <link rel="icon" type="image/png" href="${getLogoDataUri()}" />
   <link rel="apple-touch-icon" href="${getLogoDataUri()}" />
   <meta name="theme-color" content="#121212" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2598,7 +2602,7 @@ export class ReverseProxyServer {
   <div class="card">
     <div class="masthead">
       <div class="brand">
-        <img src="${getLogoDataUri()}" alt="Hostmagic Logo" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: inline-block; vertical-align: middle;" onerror="this.onerror=null; this.src='/__hostmagic/magichost.webp';" />
+        <img src="${getLogoDataUri()}" alt="Hostmagic Logo" style="width: 22px; height: 22px; object-fit: cover; display: inline-block; vertical-align: middle;" onerror="this.onerror=null; this.src='/__hostmagic/hostmagic.png';" />
         <span>Hostmagic Gateway</span>
       </div>
       ${

@@ -10,8 +10,7 @@
   },
   "files": [
     "dist",
-    "hostmagic-logo.png",
-    "magichost.webp"
+    "hostmagic.png"
   ],
   "scripts": {
     "build": "tsup",

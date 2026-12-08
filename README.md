@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/obeduri/hostmagic/master/hostmagic-logo.png" alt="Hostmagic - Developer CLI for seamless local fullstack development" width="720" style="max-width: 100%; border-radius: 14px;">
+  <img src="https://raw.githubusercontent.com/obeduri/hostmagic/master/hostmagic.png" alt="Hostmagic - Developer CLI for seamless local fullstack development" width="180" style="max-width: 100%;">
 </p>
 
 # 🧙‍♂️ Hostmagic

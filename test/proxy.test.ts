@@ -511,7 +511,7 @@ try {
   // Test 27: 404 Inactive route page renders search bar, logo, and clean IDE names
   console.log('Test 27: 404 Fallback page renders search bar, logo, and clean IDE names');
   assert.ok(notFoundBody.includes('id="ideSearchInput"'), 'Must render IDE search input');
-  assert.ok(notFoundBody.includes('data:image/webp;base64,'), 'Must render embedded Hostmagic logo data URI');
+  assert.ok(notFoundBody.includes('data:image/png;base64,'), 'Must render embedded Hostmagic logo data URI');
   assert.ok(notFoundBody.includes('<span>Antigravity</span>'), 'Must render Antigravity name');
   assert.ok(notFoundBody.includes('<span>Claude Code</span>'), 'Must render Claude Code name');
   assert.ok(notFoundBody.includes('<span>Codex</span>'), 'Must render Codex name');
@@ -547,7 +547,7 @@ try {
   assert.ok(manifestJson.name.includes('Hostmagic'));
   assert.strictEqual(manifestJson.display, 'standalone');
   assert.ok(Array.isArray(manifestJson.icons) && manifestJson.icons.length >= 2);
-  assert.ok(manifestJson.icons.some((i: any) => i.src.includes('magichost.webp')));
+  assert.ok(manifestJson.icons.some((i: any) => i.src.includes('hostmagic.png')));
 
   // Test 30: GET /__hostmagic/sw.js serves Service Worker with proper headers
   console.log('Test 30: PWA Service Worker endpoint');
@@ -558,17 +558,17 @@ try {
   const swCode = await swRes.text();
   assert.ok(swCode.includes('hostmagic-pwa'));
 
-  // Test 31: GET /__hostmagic/magichost.webp and /magichost.webp serves webp logo
-  console.log('Test 31: PWA magichost.webp logo endpoint');
-  const logoRes = await fetch(`http://127.0.0.1:${proxyPort}/__hostmagic/magichost.webp`);
+  // Test 31: GET /__hostmagic/hostmagic.png and /hostmagic.png serves png logo
+  console.log('Test 31: PWA hostmagic.png logo endpoint');
+  const logoRes = await fetch(`http://127.0.0.1:${proxyPort}/__hostmagic/hostmagic.png`);
   assert.strictEqual(logoRes.status, 200);
-  assert.strictEqual(logoRes.headers.get('content-type'), 'image/webp');
+  assert.strictEqual(logoRes.headers.get('content-type'), 'image/png');
   const logoBuf = await logoRes.arrayBuffer();
   assert.ok(logoBuf.byteLength > 1000, 'Logo buffer should be valid image');
 
-  const rootLogoRes = await fetch(`http://127.0.0.1:${proxyPort}/magichost.webp`);
+  const rootLogoRes = await fetch(`http://127.0.0.1:${proxyPort}/hostmagic.png`);
   assert.strictEqual(rootLogoRes.status, 200);
-  assert.strictEqual(rootLogoRes.headers.get('content-type'), 'image/webp');
+  assert.strictEqual(rootLogoRes.headers.get('content-type'), 'image/png');
 
   // Test 32: Favicon for hostmagic.settings
   console.log('Test 32: Favicon for hostmagic.settings');
@@ -578,7 +578,7 @@ try {
   assert.strictEqual(settingsFaviconRes.status, 200);
   assert.ok(
     settingsFaviconRes.headers.get('content-type')?.includes('image/x-icon') ||
-      settingsFaviconRes.headers.get('content-type')?.includes('image/webp')
+      settingsFaviconRes.headers.get('content-type')?.includes('image/png')
   );
   const settingsFaviconBuf = await settingsFaviconRes.arrayBuffer();
   assert.ok(settingsFaviconBuf.byteLength > 1000, 'Favicon buffer should be valid image');

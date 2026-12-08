@@ -10,10 +10,10 @@ export function getDefaultDashboardTemplate(): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hostmagic Settings &amp; Gateway</title>
   <link rel="manifest" href="/__hostmagic/manifest.json" />
-  <link rel="icon" type="image/webp" href="/magichost.webp" />
-  <link rel="icon" type="image/webp" href="/__hostmagic/magichost.webp" />
+  <link rel="icon" type="image/png" href="/hostmagic.png" />
+  <link rel="icon" type="image/png" href="/__hostmagic/hostmagic.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
-  <link rel="apple-touch-icon" href="/magichost.webp" />
+  <link rel="apple-touch-icon" href="/hostmagic.png" />
   <meta name="theme-color" content="#161616" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1609,7 +1609,7 @@ export function getDefaultDashboardTemplate(): string {
     <div class="masthead-container">
       <div class="masthead-left">
         <div class="brand-mark" title="Hostmagic Gateway">
-          <img src="/__hostmagic/magichost.webp" alt="Hostmagic" onerror="this.onerror=null; this.parentElement.innerHTML='<svg width=\'18\' height=\'18\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><polygon points=\'13 2 3 14 12 14 11 22 21 10 12 10 13 2\'></polygon></svg>';" />
+          <img src="/__hostmagic/hostmagic.png" alt="Hostmagic" onerror="this.onerror=null; this.parentElement.innerHTML='<svg width=\'18\' height=\'18\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><polygon points=\'13 2 3 14 12 14 11 22 21 10 12 10 13 2\'></polygon></svg>';" />
         </div>
         <div class="masthead-title-group">
           <div class="brand-name">

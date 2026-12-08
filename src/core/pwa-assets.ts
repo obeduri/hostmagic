@@ -6,7 +6,7 @@ import { HOSTMAGIC_LOGO_BASE64 } from './logo-base64.js';
 let cachedLogoBuffer: Buffer | null = null;
 
 /**
- * Attempts to locate and read magichost.webp across various runtime environments
+ * Attempts to locate and read hostmagic.png across various runtime environments
  * (direct repository execution, global npm install, bundled dist directory)
  */
 export function getLogoBuffer(): Buffer {
@@ -19,13 +19,13 @@ export function getLogoBuffer(): Buffer {
   try {
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     candidates.push(
-      path.resolve(currentDir, '..', '..', 'magichost.webp'),
-      path.resolve(currentDir, '..', 'magichost.webp'),
-      path.resolve(currentDir, 'magichost.webp'),
+      path.resolve(currentDir, '..', '..', 'hostmagic.png'),
+      path.resolve(currentDir, '..', 'hostmagic.png'),
+      path.resolve(currentDir, 'hostmagic.png'),
     );
   } catch {}
 
-  candidates.push(path.resolve(process.cwd(), 'magichost.webp'));
+  candidates.push(path.resolve(process.cwd(), 'hostmagic.png'));
 
 
 
@@ -41,7 +41,7 @@ export function getLogoBuffer(): Buffer {
     } catch {}
   }
 
-  // Bulletproof fallback: use embedded full Hostmagic WebP logo
+  // Bulletproof fallback: use embedded full Hostmagic PNG logo
   cachedLogoBuffer = Buffer.from(HOSTMAGIC_LOGO_BASE64, 'base64');
   return cachedLogoBuffer;
 }
@@ -51,7 +51,7 @@ export function getLogoBuffer(): Buffer {
  */
 export function getLogoDataUri(): string {
   const buf = getLogoBuffer();
-  return `data:image/webp;base64,${buf.toString('base64')}`;
+  return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
 /**
@@ -72,15 +72,15 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
     orientation: 'any',
     icons: [
       {
-        src: '/__hostmagic/magichost.webp',
-        sizes: '192x192 512x512',
-        type: 'image/webp',
+        src: '/__hostmagic/hostmagic.png',
+        sizes: '256x256',
+        type: 'image/png',
         purpose: 'any',
       },
       {
-        src: '/__hostmagic/magichost.webp',
-        sizes: '192x192 512x512',
-        type: 'image/webp',
+        src: '/__hostmagic/hostmagic.png',
+        sizes: '256x256',
+        type: 'image/png',
         purpose: 'maskable',
       },
     ],
@@ -92,9 +92,9 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
         url: startUrl,
         icons: [
           {
-            src: '/__hostmagic/magichost.webp',
-            sizes: '192x192',
-            type: 'image/webp',
+            src: '/__hostmagic/hostmagic.png',
+            sizes: '256x256',
+            type: 'image/png',
           },
         ],
       },
@@ -109,10 +109,10 @@ export function getPwaManifest(isSettingsHost = false, _host = ''): string {
  */
 export function getPwaServiceWorker(): string {
   return `// Hostmagic Progressive Web App Service Worker
-const CACHE_NAME = 'hostmagic-pwa-v3';
+const CACHE_NAME = 'hostmagic-pwa-v4';
 const STATIC_ASSETS = [
   '/__hostmagic/manifest.json',
-  '/__hostmagic/magichost.webp',
+  '/__hostmagic/hostmagic.png',
   'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap'
 ];
 
